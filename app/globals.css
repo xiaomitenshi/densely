@@ -1,26 +1,159 @@
 @import "tailwindcss";
 
+/*
+ * Zensely design language, taken from the mark (public/favicon*.svg):
+ * - Two primitives. Squares are structure: actions, panels, inputs, all with
+ *   sharp corners. Circles are people and identity: avatars, status, accents.
+ * - Things layer and overlap; nothing floats on its own.
+ * - Depth is a flat, translucent block offset down-left (light from the top
+ *   right). No blur, no gradients.
+ * - Palette: electric violet for primary, hot pink for accents. Pink is never
+ *   used for text on light backgrounds (contrast too low).
+ */
+
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #0b0a10;
+  --muted: #6b6878;
+  --line: #e4e2ea;
+  --surface: #f6f5f9;
+  --brand: #5e17eb;
+  --blush: #ff66c4;
+  --accent-text: #5e17eb;
+  --block: rgb(11 10 16 / 0.2);
+  --logo-circle: #ff66c4;
+  --logo-shadow: rgb(255 255 255 / 0.32);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0b0a10;
+    --foreground: #f4f3f7;
+    --muted: #9a97a8;
+    --line: #26232f;
+    --surface: #14121b;
+    --accent-text: #ff66c4;
+    --block: rgb(255 255 255 / 0.16);
+    --logo-circle: #ffffff;
+    --logo-shadow: rgb(0 0 0 / 0.2);
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-surface: var(--surface);
+  --color-brand: var(--brand);
+  --color-blush: var(--blush);
+  --color-accent: var(--accent-text);
+  --font-sans: var(--font-inter);
+  --shadow-block-sm: -4px 4px 0 0 var(--block);
+  --shadow-block: -8px 8px 0 0 var(--block);
+  --shadow-block-lg: -16px 16px 0 0 var(--block);
+  --animate-caret: caret 1.06s step-end infinite;
+  --animate-orbit: orbit 24s linear infinite;
+  --animate-lift: lift 3.2s ease-in-out infinite;
+  --animate-ripple: ripple 3s ease-in-out infinite;
+  --animate-beat: beat 3s ease-in-out infinite;
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+  @keyframes caret {
+    50% {
+      opacity: 0;
+    }
+  }
+  @keyframes orbit {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+  /* Lift a layer up-right, away from its down-left block, and settle back. */
+  @keyframes lift {
+    0%,
+    100% {
+      transform: translate(0, 0);
+    }
+    50% {
+      transform: translate(var(--lift, 6px), calc(var(--lift, 6px) * -1));
+    }
+  }
+  @keyframes ripple {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(0.45);
+    }
+  }
+  @keyframes beat {
+    0%,
+    100% {
+      transform: scale(1);
+    }
+    50% {
+      transform: scale(1.3);
+    }
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+}
+
+::selection {
+  background: var(--brand);
+  color: #fff;
+}
+
+@layer components {
+  /*
+   * Square buttons that sit on a small shadow block and press into it.
+   * Calm on hover (no lift) to keep the enterprise tone; the block is the accent.
+   */
+  .btn {
+    @apply inline-flex h-10 cursor-pointer items-center justify-center gap-2 px-4 text-sm font-medium select-none
+      focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand
+      disabled:pointer-events-none disabled:opacity-50
+      motion-safe:transition-[translate,box-shadow,background-color] motion-safe:duration-100
+      active:-translate-x-0.5 active:translate-y-0.5 active:shadow-none;
+  }
+  .btn-primary {
+    @apply bg-brand text-white shadow-block-sm hover:bg-[#5212d4];
+  }
+  .btn-secondary {
+    @apply border border-line bg-background text-foreground hover:bg-surface;
+  }
+
+  /*
+   * Inputs: no native focus ring and no colored focus border. Focus is shown by
+   * the brand's block shadow and a slightly stronger border; the text caret is
+   * pink.
+   */
+  .field {
+    @apply h-10 w-full appearance-none border border-line bg-background px-3 text-sm text-foreground caret-blush
+      placeholder:text-muted outline-none hover:border-muted/60
+      focus:border-muted focus:shadow-block-sm focus:outline-none focus-visible:outline-none
+      motion-safe:transition-[border-color,box-shadow];
+  }
+  /* Keep Chrome/Safari autofill from repainting the field blue/yellow. */
+  .field:-webkit-autofill,
+  .field:-webkit-autofill:hover,
+  .field:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--foreground);
+    box-shadow: inset 0 0 0 1000px var(--background);
+    caret-color: var(--blush);
+    transition: background-color 9999s;
+  }
+  .field:-webkit-autofill:focus {
+    box-shadow:
+      inset 0 0 0 1000px var(--background),
+      -4px 4px 0 0 var(--block);
+  }
+
+  .label {
+    @apply text-sm font-medium text-foreground;
+  }
 }
