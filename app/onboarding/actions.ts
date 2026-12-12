@@ -9,7 +9,7 @@ export type OnboardingState = { error?: string; fieldErrors?: FieldErrors } | un
 export async function completeOnboarding(_: OnboardingState, formData: FormData): Promise<OnboardingState> {
   const parsed = parseOnboarding({
     name: String(formData.get("name") ?? ""),
-    url: String(formData.get("url") ?? ""),
+    touchpoints: formData.getAll("touchpoints").map(String),
     customer_type: String(formData.get("customer_type") ?? ""),
     ideal_customer: String(formData.get("ideal_customer") ?? ""),
     customer_regions: formData.getAll("customer_regions").map(String),

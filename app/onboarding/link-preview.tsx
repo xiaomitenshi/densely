@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useEffectEvent, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
+import type { LinkSignals } from "@/lib/onboarding/suggest";
 
 /** Shape returned by the `link-preview` Supabase Edge Function. */
 export type LinkPreviewResult =
@@ -18,22 +19,32 @@ export type LinkPreviewResult =
       siteName: string | null;
       favicon: string | null;
       fetched: boolean;
+      signals?: LinkSignals;
     }
   | { ok: false; error: string; hint?: string };
 
 const DEBOUNCE_MS = 500;
 
 /**
- * Live preview for the business link. Debounces the input, calls the
+ * Live preview for one touchpoint. Debounces the input, calls the
  * `link-preview` Edge Function with the user's session, and renders a card.
  * Stale responses are ignored; nothing renders for an empty input.
+ * `onResolved` hands each result to the parent (used for step-2 suggestions).
  */
-export function LinkPreview({ input }: { input: string }) {
+export function LinkPreview({
+  input,
+  onResolved,
+}: {
+  input: string;
+  onResolved?: (result: LinkPreviewResult) => void;
+}) {
   const query = input.trim();
   const [resolved, setResolved] = useState<{ query: string; result: LinkPreviewResult | null }>({
     query: "",
     result: null,
   });
+
+  const report = useEffectEvent((result: LinkPreviewResult) => onResolved?.(result));
 
   useEffect(() => {
     if (!query) return;
@@ -44,10 +55,9 @@ export function LinkPreview({ input }: { input: string }) {
         body: { input: query },
       });
       if (cancelled) return;
-      setResolved({
-        query,
-        result: error || !data ? { ok: false, error: "Couldn't load a preview right now." } : data,
-      });
+      const result: LinkPreviewResult = error || !data ? { ok: false, error: "Couldn't load a preview right now." } : data;
+      setResolved({ query, result });
+      report(result);
     }, DEBOUNCE_MS);
     return () => {
       cancelled = true;

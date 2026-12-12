@@ -1,21 +1,31 @@
 "use client";
 
-import { useActionState, useEffect, useId, useRef, useState, startTransition } from "react";
+import { useActionState, useEffect, useId, useMemo, useRef, useState, startTransition } from "react";
 import { LogoMark } from "@/components/brand/logo";
 import { Orbits } from "@/components/brand/illustrations";
 import { Select } from "@/components/ui/select";
+import { GOAL_COLORS, Tag, type TagColor } from "@/components/ui/tag";
+import { CustomerTypeGlyph } from "@/components/brand/customer-type-glyph";
 import {
   CUSTOMER_BASES,
   CUSTOMER_TYPES,
   MARKETING_GOALS,
+  MAX_TOUCHPOINTS,
   REGIONS,
+  normalizeLink,
+  touchpointErrors,
   validateBusiness,
   validateCustomers,
   type FieldErrors,
   type OnboardingRaw,
 } from "@/lib/onboarding/options";
+import { suggestFromTouchpoints } from "@/lib/onboarding/suggest";
 import { completeOnboarding, type OnboardingState } from "./actions";
-import { LinkPreview } from "./link-preview";
+import { LinkPreview, type LinkPreviewResult } from "./link-preview";
+
+/** Step-2 fields that can be pre-filled from what the touchpoints' pages say. */
+type SuggestibleKey = "customer_type" | "customer_regions" | "ideal_customer" | "marketing_goals";
+type Row = { id: number; value: string };
 
 const STEPS = [
   { title: "Tell us about your business", label: "Business" },
@@ -26,11 +36,21 @@ const STEPS = [
  * First-run onboarding. A native modal <dialog> (focus trap, inert page,
  * Escape disabled) that can't be dismissed until the business row is saved;
  * the server action then refreshes the route and this unmounts.
+ *
+ * Step 1 takes any number of touchpoints (website + social profiles), each
+ * with a live preview. Step 2 starts from suggestions derived from those
+ * previews: a suggested field shows the suggestion until the user changes it,
+ * and is never overwritten after that.
  */
 export function OnboardingModal() {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const [step, setStep] = useState<0 | 1>(0);
   const [values, setValues] = useState<OnboardingRaw>({ customer_regions: [], marketing_goals: [] });
+  const [rows, setRows] = useState<Row[]>([{ id: 0, value: "" }]);
+  const nextRowId = useRef(1);
+  const [previews, setPreviews] = useState<Record<number, LinkPreviewResult>>({});
+  const [touched, setTouched] = useState<ReadonlySet<SuggestibleKey>>(new Set());
+  const [showRowErrors, setShowRowErrors] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [state, formAction, pending] = useActionState<OnboardingState, FormData>(completeOnboarding, undefined);
 
@@ -41,27 +61,58 @@ export function OnboardingModal() {
 
   const shownErrors: FieldErrors = { ...state?.fieldErrors, ...errors };
 
+  // Only previews that still match what's typed in their row count.
+  const suggestion = useMemo(() => {
+    const current = rows.flatMap((row) => {
+      const p = previews[row.id];
+      const link = normalizeLink(row.value);
+      return p?.ok && "url" in link && p.url === link.url ? [p] : [];
+    });
+    return suggestFromTouchpoints(current);
+  }, [rows, previews]);
+
+  const isSuggested = (key: SuggestibleKey) => !touched.has(key) && suggestion.values[key] !== undefined;
+  const effective: OnboardingRaw = {
+    ...values,
+    touchpoints: rows.map((r) => r.value),
+    ...Object.fromEntries(
+      (Object.keys(suggestion.values) as SuggestibleKey[]).filter(isSuggested).map((k) => [k, suggestion.values[k]]),
+    ),
+  };
+
   const set = <K extends keyof OnboardingRaw>(key: K, value: OnboardingRaw[K]) => {
     setValues((v) => ({ ...v, [key]: value }));
     setErrors((e) => ({ ...e, [key]: undefined }));
+    if (key === "customer_type" || key === "customer_regions" || key === "ideal_customer" || key === "marketing_goals") {
+      setTouched((t) => new Set(t).add(key));
+    }
   };
   const toggle = (key: "customer_regions" | "marketing_goals", value: string) => {
-    const current = values[key] ?? [];
+    const current = effective[key] ?? [];
     set(key, current.includes(value) ? current.filter((v) => v !== value) : [...current, value]);
   };
 
+  const setRow = (id: number, value: string) => {
+    setRows((rs) => rs.map((r) => (r.id === id ? { ...r, value } : r)));
+    setErrors((e) => ({ ...e, touchpoints: undefined }));
+  };
+  const addRow = () => setRows((rs) => [...rs, { id: nextRowId.current++, value: "" }]);
+  const removeRow = (id: number) => setRows((rs) => rs.filter((r) => r.id !== id));
+  const rowErrors = showRowErrors ? touchpointErrors(rows.map((r) => r.value)) : [];
+
   const next = () => {
-    const e = validateBusiness(values);
+    const e = validateBusiness(effective);
     setErrors(e);
+    setShowRowErrors(!!e.touchpoints);
     if (Object.keys(e).length === 0) setStep(1);
   };
 
   const submit = () => {
-    const e = validateCustomers(values);
+    const e = validateCustomers(effective);
     setErrors(e);
     if (Object.keys(e).length > 0) return;
     const fd = new FormData();
-    for (const [key, value] of Object.entries(values)) {
+    for (const [key, value] of Object.entries(effective)) {
       if (Array.isArray(value)) value.forEach((v) => fd.append(key, v));
       else if (value) fd.set(key, value);
     }
@@ -127,21 +178,48 @@ export function OnboardingModal() {
                       value={values.name ?? ""} onChange={(e) => set("name", e.target.value)} />
                   )}
                 </Field>
-                <Field label="Touchpoints" error={shownErrors.url}>
-                  {(id, describedBy) => (
-                    <input id={id} aria-describedby={describedBy} aria-invalid={!!shownErrors.url}
-                      className="field" inputMode="url" autoComplete="url" spellCheck={false}
-                      placeholder="Website, Instagram, LinkedIn, TikTok, X, YouTube…"
-                      value={values.url ?? ""} onChange={(e) => set("url", e.target.value)} />
+                <fieldset className="flex flex-col gap-3">
+                  <legend className="label mb-1">Touchpoints</legend>
+                  <p className="-mt-1 text-xs text-muted">Your website and social profiles. We use them to fill in the next step.</p>
+                  {rows.map((row, i) => (
+                    <TouchpointRow
+                      key={row.id}
+                      index={i}
+                      value={row.value}
+                      error={rowErrors[i]}
+                      autoFocus={row.id !== 0}
+                      removable={rows.length > 1}
+                      onChange={(v) => setRow(row.id, v)}
+                      onRemove={() => removeRow(row.id)}
+                      onResolved={(r) => setPreviews((p) => ({ ...p, [row.id]: r }))}
+                    />
+                  ))}
+                  {!showRowErrors && shownErrors.touchpoints && <FieldError id="touchpoints-error">{shownErrors.touchpoints}</FieldError>}
+                  {rows.length < MAX_TOUCHPOINTS && (
+                    <button type="button" onClick={addRow}
+                      className="inline-flex h-9 cursor-pointer items-center gap-2 self-start border border-dashed border-line px-3 text-sm hover:border-muted hover:bg-surface focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+                      <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+                        <path d="M8 3v10M3 8h10" stroke="currentColor" strokeWidth="1.5" />
+                      </svg>
+                      Add touchpoint
+                    </button>
                   )}
-                </Field>
-                <LinkPreview input={values.url ?? ""} />
+                </fieldset>
               </>
             ) : (
               <>
-                <ChoiceGroup label="Who do you sell to?" error={shownErrors.customer_type} columns="grid grid-cols-2 sm:grid-cols-4">
+                {suggestion.sources.length > 0 && (
+                  <p className="flex items-start gap-3 border border-line bg-surface px-4 py-3 text-sm">
+                    <span className="mt-1.5 size-2 shrink-0 rounded-full bg-blush" aria-hidden="true" />
+                    <span>
+                      Pre-filled from {suggestion.sources.join(", ")}.{" "}
+                      <span className="text-muted">Check the fields marked suggested and change anything that&apos;s off.</span>
+                    </span>
+                  </p>
+                )}
+                <ChoiceGroup label="Who do you sell to?" suggested={isSuggested("customer_type")} error={shownErrors.customer_type} columns="grid grid-cols-2 sm:grid-cols-4">
                   {CUSTOMER_TYPES.map((o) => (
-                    <Choice key={o.value} name="customer_type" tall checked={values.customer_type === o.value}
+                    <Choice key={o.value} name="customer_type" tall checked={effective.customer_type === o.value}
                       onChange={() => set("customer_type", o.value)}>
                       <CustomerTypeGlyph type={o.value} />
                       <span className="font-medium">{o.label}</span>
@@ -149,18 +227,18 @@ export function OnboardingModal() {
                     </Choice>
                   ))}
                 </ChoiceGroup>
-                <Field label="Describe your ideal customer" error={shownErrors.ideal_customer}>
+                <Field label="Summary" suggested={isSuggested("ideal_customer")} error={shownErrors.ideal_customer}>
                   {(id, describedBy) => (
                     <textarea id={id} aria-describedby={describedBy} aria-invalid={!!shownErrors.ideal_customer}
                       rows={3} maxLength={1000}
                       className="field h-auto resize-none py-2.5"
-                      placeholder="e.g. Marketing leads at mid-size e-commerce brands who want to grow repeat purchases."
-                      value={values.ideal_customer ?? ""} onChange={(e) => set("ideal_customer", e.target.value)} />
+                      placeholder="What you offer and who it's for, e.g. Sustainable sneakers for eco-conscious shoppers."
+                      value={effective.ideal_customer ?? ""} onChange={(e) => set("ideal_customer", e.target.value)} />
                   )}
                 </Field>
-                <ChoiceGroup label="Where are your customers?" error={shownErrors.customer_regions} columns="flex flex-wrap">
+                <ChoiceGroup label="Where are your customers?" suggested={isSuggested("customer_regions")} error={shownErrors.customer_regions} columns="flex flex-wrap">
                   {REGIONS.map((o) => (
-                    <Chip key={o.value} checked={values.customer_regions?.includes(o.value) ?? false}
+                    <Chip key={o.value} checked={effective.customer_regions?.includes(o.value) ?? false}
                       onChange={() => toggle("customer_regions", o.value)}>
                       {o.label}
                     </Chip>
@@ -173,12 +251,12 @@ export function OnboardingModal() {
                       value={values.customer_base ?? ""} onChange={(v) => set("customer_base", v)} />
                   )}
                 </Field>
-                <ChoiceGroup label="Marketing goals" optional error={shownErrors.marketing_goals} columns="flex flex-wrap">
+                <ChoiceGroup label="Marketing goals" optional suggested={isSuggested("marketing_goals")} error={shownErrors.marketing_goals} columns="flex flex-wrap">
                   {MARKETING_GOALS.map((o) => (
-                    <Chip key={o.value} checked={values.marketing_goals?.includes(o.value) ?? false}
+                    <GoalTag key={o.value} color={GOAL_COLORS[o.value]} checked={effective.marketing_goals?.includes(o.value) ?? false}
                       onChange={() => toggle("marketing_goals", o.value)}>
                       {o.label}
-                    </Chip>
+                    </GoalTag>
                   ))}
                 </ChoiceGroup>
               </>
@@ -224,11 +302,13 @@ export function OnboardingModal() {
 function Field({
   label,
   optional,
+  suggested,
   error,
   children,
 }: {
   label: string;
   optional?: boolean;
+  suggested?: boolean;
   error?: string;
   children: (id: string, describedBy: string | undefined) => React.ReactNode;
 }) {
@@ -238,6 +318,7 @@ function Field({
     <div className="flex flex-col gap-2">
       <label htmlFor={id} className="label">
         {label} {optional && <span className="font-normal text-muted">(optional)</span>}
+        {suggested && <SuggestedTag />}
       </label>
       {children(id, error ? errorId : undefined)}
       {error && <FieldError id={errorId}>{error}</FieldError>}
@@ -248,12 +329,14 @@ function Field({
 function ChoiceGroup({
   label,
   optional,
+  suggested,
   error,
   columns,
   children,
 }: {
   label: string;
   optional?: boolean;
+  suggested?: boolean;
   error?: string;
   columns: string;
   children: React.ReactNode;
@@ -263,10 +346,65 @@ function ChoiceGroup({
     <fieldset className="flex flex-col gap-2" aria-describedby={error ? `${id}-error` : undefined}>
       <legend className="label mb-2">
         {label} {optional && <span className="font-normal text-muted">(optional)</span>}
+        {suggested && <SuggestedTag />}
       </legend>
       <div className={`${columns} gap-2`}>{children}</div>
       {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
     </fieldset>
+  );
+}
+
+function SuggestedTag() {
+  return (
+    <span className="ml-2 inline-flex items-center gap-1.5 border border-line px-1.5 py-px align-middle text-[11px] font-medium text-accent">
+      <span className="size-1.5 rounded-full bg-brand" aria-hidden="true" />
+      Suggested
+    </span>
+  );
+}
+
+/** One touchpoint: link input, remove button, error and live preview. */
+function TouchpointRow({
+  index,
+  value,
+  error,
+  autoFocus,
+  removable,
+  onChange,
+  onRemove,
+  onResolved,
+}: {
+  index: number;
+  value: string;
+  error?: string;
+  autoFocus: boolean;
+  removable: boolean;
+  onChange: (value: string) => void;
+  onRemove: () => void;
+  onResolved: (result: LinkPreviewResult) => void;
+}) {
+  const id = useId();
+  const errorId = `${id}-error`;
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="flex gap-2">
+        <input id={id} aria-label={`Touchpoint ${index + 1}`} aria-describedby={error ? errorId : undefined}
+          aria-invalid={!!error} autoFocus={autoFocus}
+          className="field min-w-0 flex-1" inputMode="url" autoComplete="url" spellCheck={false}
+          placeholder="Website, Instagram, LinkedIn, TikTok, X, YouTube…"
+          value={value} onChange={(e) => onChange(e.target.value)} />
+        {removable && (
+          <button type="button" onClick={onRemove} aria-label={`Remove touchpoint ${index + 1}`}
+            className="grid size-10 shrink-0 cursor-pointer place-items-center border border-line text-muted hover:bg-surface hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand">
+            <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true">
+              <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" strokeWidth="1.5" />
+            </svg>
+          </button>
+        )}
+      </div>
+      {error && <FieldError id={errorId}>{error}</FieldError>}
+      <LinkPreview input={value} onResolved={onResolved} />
+    </div>
   );
 }
 
@@ -324,24 +462,24 @@ function Chip({ checked, onChange, children }: { checked: boolean; onChange: () 
   );
 }
 
-/** Brand primitives as glyphs: businesses are squares, people are circles. */
-function CustomerTypeGlyph({ type }: { type: string }) {
+/** Goal toggle: a checkbox wearing the shared label-tag shape. */
+function GoalTag({
+  color,
+  checked,
+  onChange,
+  children,
+}: {
+  color: TagColor;
+  checked: boolean;
+  onChange: () => void;
+  children: React.ReactNode;
+}) {
   return (
-    <svg viewBox="0 0 32 24" className="mb-1 h-6 w-8" aria-hidden="true">
-      {type === "b2b" && <rect x="8" y="4" width="16" height="16" fill="currentColor" />}
-      {type === "b2c" && <circle cx="16" cy="12" r="8" fill="var(--blush)" />}
-      {type === "c2c" && (
-        <>
-          <circle cx="10" cy="12" r="7" fill="var(--blush)" />
-          <circle cx="22" cy="12" r="7" fill="currentColor" />
-        </>
-      )}
-      {type === "both" && (
-        <>
-          <rect x="2" y="4" width="16" height="16" fill="currentColor" />
-          <circle cx="22" cy="12" r="8" fill="var(--blush)" />
-        </>
-      )}
-    </svg>
+    <label className="group inline-flex cursor-pointer select-none has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-brand">
+      <input type="checkbox" checked={checked} onChange={onChange} className="sr-only" />
+      <Tag color={color} selected={checked}>
+        {children}
+      </Tag>
+    </label>
   );
 }

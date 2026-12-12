@@ -27,6 +27,8 @@ export const CUSTOMER_BASES = [
   { value: "10k_plus", label: "10,000+" },
 ] as const;
 
+export const MAX_TOUCHPOINTS = 10;
+
 export const MARKETING_GOALS = [
   { value: "awareness", label: "Brand awareness" },
   { value: "leads", label: "Lead generation" },
@@ -40,7 +42,7 @@ type Values<T extends readonly { value: string }[]> = T[number]["value"];
 
 export type OnboardingInput = {
   name: string;
-  url: string;
+  touchpoints: string[];
   customer_type: Values<typeof CUSTOMER_TYPES>;
   ideal_customer: string;
   customer_regions: Values<typeof REGIONS>[];
@@ -54,7 +56,7 @@ const inSet = <T extends readonly { value: string }[]>(opts: T, v: unknown): v i
   typeof v === "string" && opts.some((o) => o.value === v);
 
 /**
- * Normalizes whatever was typed for the business link: a website, a social
+ * Normalizes whatever was typed for a touchpoint: a website, a social
  * profile, a bare domain ("acme.com", "instagram.com/acme"). Mirrors
  * parseInput() in supabase/functions/link-preview. Returns the URL to store,
  * or an error message.
@@ -82,7 +84,7 @@ export function normalizeLink(raw: string): { url: string } | { error: string } 
 /** Raw (untrusted) form values, shared by the client steps and the server action. */
 export type OnboardingRaw = {
   name?: string;
-  url?: string;
+  touchpoints?: string[];
   customer_type?: string;
   ideal_customer?: string;
   customer_regions?: string[];
@@ -90,13 +92,38 @@ export type OnboardingRaw = {
   marketing_goals?: string[];
 };
 
+/**
+ * Per-row errors for the touchpoint list (index-aligned with the input).
+ * Empty rows are ignored unless every row is empty.
+ */
+export function touchpointErrors(list: string[]): (string | undefined)[] {
+  const seen = new Set<string>();
+  const out = list.map((raw) => {
+    if (!raw.trim()) return undefined;
+    const link = normalizeLink(raw);
+    if ("error" in link) return link.error;
+    if (seen.has(link.url)) return "You've already added this link.";
+    seen.add(link.url);
+    return undefined;
+  });
+  if (list.every((r) => !r.trim())) out[0] = "Add your website or a social profile.";
+  if (seen.size > MAX_TOUCHPOINTS) out[0] = `Add up to ${MAX_TOUCHPOINTS} touchpoints.`;
+  return out;
+}
+
+/** Normalized, de-duplicated, non-empty touchpoints. */
+export function cleanTouchpoints(list: string[]): string[] {
+  const urls = list.map((raw) => normalizeLink(raw)).flatMap((l) => ("url" in l ? [l.url] : []));
+  return [...new Set(urls)];
+}
+
 export function validateBusiness(raw: OnboardingRaw): FieldErrors {
   const errors: FieldErrors = {};
   const name = raw.name?.trim() ?? "";
   if (!name) errors.name = "Enter your business or personal brand name.";
   else if (name.length > 120) errors.name = "Keep it under 120 characters.";
-  const link = normalizeLink(raw.url ?? "");
-  if ("error" in link) errors.url = link.error;
+  const first = touchpointErrors(raw.touchpoints?.length ? raw.touchpoints : [""]).find(Boolean);
+  if (first) errors.touchpoints = first;
   return errors;
 }
 
@@ -104,7 +131,7 @@ export function validateCustomers(raw: OnboardingRaw): FieldErrors {
   const errors: FieldErrors = {};
   if (!inSet(CUSTOMER_TYPES, raw.customer_type)) errors.customer_type = "Choose who you sell to.";
   const ideal = raw.ideal_customer?.trim() ?? "";
-  if (!ideal) errors.ideal_customer = "Describe your ideal customer.";
+  if (!ideal) errors.ideal_customer = "Add a short summary.";
   else if (ideal.length > 1000) errors.ideal_customer = "Keep it under 1,000 characters.";
   const regions = raw.customer_regions ?? [];
   if (regions.length === 0) errors.customer_regions = "Choose at least one region.";
@@ -121,7 +148,7 @@ export function parseOnboarding(raw: OnboardingRaw): { data: OnboardingInput } |
   return {
     data: {
       name: raw.name!.trim(),
-      url: (normalizeLink(raw.url ?? "") as { url: string }).url,
+      touchpoints: cleanTouchpoints(raw.touchpoints ?? []),
       customer_type: raw.customer_type as OnboardingInput["customer_type"],
       ideal_customer: raw.ideal_customer!.trim(),
       customer_regions: [...new Set(raw.customer_regions)] as OnboardingInput["customer_regions"],
