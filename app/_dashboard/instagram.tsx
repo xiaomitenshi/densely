@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { disconnectInstagram, refreshInstagram } from "@/app/(app)/channels/instagram/actions";
+import { disconnectChannel, refreshChannels } from "@/app/(app)/channels/actions";
 import { syncInstagram, type InstagramMedia } from "@/lib/instagram";
 import type { Tables } from "@/lib/supabase/database.types";
 
@@ -39,10 +39,11 @@ export function InstagramAccount({ connection }: { connection: Connection }) {
           </p>
         </div>
         <div className="flex gap-2">
-          <form action={refreshInstagram}>
+          <form action={refreshChannels}>
             <button className="btn btn-secondary h-8 px-3 text-xs">Refresh</button>
           </form>
-          <form action={disconnectInstagram}>
+          <form action={disconnectChannel}>
+            <input type="hidden" name="platform" value="instagram" />
             <button className="btn btn-secondary h-8 px-3 text-xs">Disconnect</button>
           </form>
         </div>
@@ -69,7 +70,7 @@ export async function InstagramLive({ connection, posts }: { connection: Connect
           {result.error === "reconnect" ? (
             <span>
               Instagram access has expired.{" "}
-              <a href="/channels/instagram/connect" className="font-medium text-accent underline">
+              <a href="/api/channels/instagram/connect?reconnect=1" className="font-medium text-accent underline">
                 Reconnect
               </a>
             </span>

@@ -1,4 +1,6 @@
+import { disconnectChannel } from "@/app/(app)/channels/actions";
 import { CHANNEL_GROUPS, channelsFromTouchpoints, type Channel } from "@/lib/channels";
+import type { ListedConnection } from "@/lib/channels/connections";
 import { SetupPopular, type SetupPlatform } from "./setup-popular";
 
 /** A handle that fits every popular platform (X caps handles at 15 characters). */
@@ -13,19 +15,24 @@ function suggestBio(summary: string) {
   return `${s.slice(0, 149).replace(/\s+\S*$/, "")}…`;
 }
 
+export type ChannelReadiness = { ready: boolean; note: string };
+
 /** Channel directory: popular platforms, then other touchpoint platforms, then every group. */
 export function ChannelList({
   touchpoints,
   name,
   summary,
-  connected,
+  connections,
+  readiness,
 }: {
   touchpoints: string[];
   name: string;
   summary: string;
-  connected: Map<string, string>; // channel id → connected username
+  connections: ListedConnection[];
+  readiness: Record<string, ChannelReadiness>;
 }) {
   const linked = channelsFromTouchpoints(touchpoints);
+  const byPlatform = new Map(connections.map((connection) => [connection.platform, connection]));
   const [popular, ...groups] = CHANNEL_GROUPS;
   // Popular platforms always show in full (with the handle when linked); other
   // linked platforms are pulled up into "From your touchpoints".
@@ -40,13 +47,13 @@ export function ChannelList({
       <Group title={popular.title} count={popular.channels.length} columns="grid-cols-2 sm:grid-cols-3 xl:grid-cols-6"
         action={<SetupPopular platforms={setup} suggestedHandle={suggestHandle(name)} bio={suggestBio(summary)} />}>
         {popular.channels.map((c) => (
-          <ChannelTile key={c.id} channel={c} handle={linked.get(c.id)} connectedAs={connected.get(c.id)} />
+          <ChannelTile key={c.id} channel={c} handle={linked.get(c.id)} connection={byPlatform.get(c.id)} readiness={readiness[c.id]} />
         ))}
       </Group>
       {yours.length > 0 && (
         <Group title="From your touchpoints" count={yours.length}>
           {yours.map((c) => (
-            <ChannelTile key={c.id} channel={c} handle={linked.get(c.id)} />
+            <ChannelTile key={c.id} channel={c} handle={linked.get(c.id)} connection={byPlatform.get(c.id)} readiness={readiness[c.id]} />
           ))}
         </Group>
       )}
@@ -56,7 +63,7 @@ export function ChannelList({
         return (
           <Group key={g.id} title={g.title} count={rest.length}>
             {rest.map((c) => (
-              <ChannelTile key={c.id} channel={c} />
+              <ChannelTile key={c.id} channel={c} connection={byPlatform.get(c.id)} readiness={readiness[c.id]} />
             ))}
           </Group>
         );
@@ -114,13 +121,35 @@ function Logo({ channel }: { channel: Channel }) {
   );
 }
 
-// Platforms whose account connection (OAuth) is built, with their start route.
-const CONNECT_ROUTES: Record<string, string> = { instagram: "/channels/instagram/connect" };
+const chip = "inline-flex h-7 items-center border border-line px-2 text-[11px] font-medium";
+
+function accountLabel(username: string) {
+  if (username.startsWith("@") || username.includes("/")) return username;
+  return `@${username}`;
+}
+
+function formatConnected(iso: string) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" }).format(date);
+}
 
 /** `handle` is set (possibly "") when the platform is one of the touchpoints. */
-function ChannelTile({ channel, handle, connectedAs }: { channel: Channel; handle?: string; connectedAs?: string }) {
+function ChannelTile({
+  channel,
+  handle,
+  connection,
+  readiness,
+}: {
+  channel: Channel;
+  handle?: string;
+  connection?: ListedConnection;
+  readiness?: ChannelReadiness;
+}) {
   const fromTouchpoints = handle !== undefined;
-  const connectRoute = CONNECT_ROUTES[channel.id];
+  const ready = readiness?.ready ?? false;
+  const note = readiness?.note ?? "This platform needs a developer app before it can be connected.";
+  const connectedOn = connection ? formatConnected(connection.connectedAt) : "";
   return (
     <li className="relative -mt-px -ml-px flex flex-col gap-4 border border-line bg-background p-5">
       {fromTouchpoints && (
@@ -130,34 +159,42 @@ function ChannelTile({ channel, handle, connectedAs }: { channel: Channel; handl
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold">{channel.name}</p>
         <p className="truncate text-xs text-muted">
-          {connectedAs ? (
-            <span className="text-foreground">@{connectedAs}</span>
+          {connection ? (
+            <span className="text-foreground">{accountLabel(connection.username)}</span>
           ) : fromTouchpoints ? (
             <span className="text-foreground">{handle || "Linked"}</span>
           ) : (
             channel.about
           )}
         </p>
+        {connection && connectedOn ? <p className="truncate text-[11px] text-muted">Connected {connectedOn}</p> : null}
       </div>
-      {connectedAs ? (
-        <span className="flex items-center gap-1.5 self-start border border-line px-2 py-0.5 text-[11px] font-medium">
-          <span className="size-1.5 rounded-full bg-blush" aria-hidden="true" />
-          Connected
-        </span>
-      ) : connectRoute ? (
-        // A plain link: the route handler redirects to Instagram (no prefetch).
-        <a href={connectRoute} className="btn btn-primary h-7 self-start px-3 text-xs">
-          Connect
-        </a>
-      ) : (
-        // Other platforms need their own OAuth apps; not built yet.
-        <span
-          className="self-start border border-line px-2 py-0.5 text-[11px] font-medium text-muted"
-          title="Connecting accounts is coming soon"
-        >
-          Connect · Soon
-        </span>
-      )}
+      <div className="mt-auto flex flex-wrap gap-2">
+        {connection ? (
+          <>
+            {ready ? (
+              <a className={chip} href={`/api/channels/${channel.id}/connect?reconnect=1`}>
+                Reconnect
+              </a>
+            ) : null}
+            <form action={disconnectChannel}>
+              <input type="hidden" name="platform" value={channel.id} />
+              <button type="submit" className={`${chip} cursor-pointer bg-background`}>
+                Disconnect
+              </button>
+            </form>
+          </>
+        ) : ready ? (
+          <a className={`${chip} border-brand bg-brand text-white`} href={`/api/channels/${channel.id}/connect`}>
+            Connect
+          </a>
+        ) : (
+          <span className={`${chip} text-muted`} title={note}>
+            Needs setup
+            <span className="sr-only">. {note}</span>
+          </span>
+        )}
+      </div>
     </li>
   );
 }

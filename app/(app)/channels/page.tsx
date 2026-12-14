@@ -1,81 +1,77 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { ChannelList } from "@/app/_dashboard/channel-list";
 import { InstagramAccount } from "@/app/_dashboard/instagram";
 import { getBusiness } from "@/lib/business";
+import { ALL_CHANNELS } from "@/lib/channels";
 import { getConnections } from "@/lib/connections";
-import { INSTAGRAM_STATUS } from "@/lib/instagram";
+import { listConnections } from "@/lib/channels/connections";
+import { channelConnectedMessage, channelErrorMessage, oneParam } from "@/lib/channels/messages";
+import { channelReadiness } from "@/lib/channels/providers";
 
 export const metadata: Metadata = { title: "Channels" };
 
 /**
- * Social platforms to connect. Instagram connects for real (OAuth via the
- * `instagram` Edge Function); the rest are an honest "Soon". Platforms the
- * business already listed as touchpoints are surfaced with their handle.
+ * Social accounts the business can connect. A provider with its env vars and
+ * the server secrets shows Connect; anything else stays on Needs setup.
  */
 export default function ChannelsPage({ searchParams }: PageProps<"/channels">) {
   return (
     <>
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Channels</h1>
-        <p className="text-sm text-muted">Connect your accounts to publish and track performance in one place.</p>
+        <p className="text-sm text-muted">Connect the accounts you publish from. Platforms that still need a developer app are marked Needs setup.</p>
       </header>
-      <Suspense>
-        <Status searchParams={searchParams} />
-      </Suspense>
       <Suspense fallback={<ChannelsSkeleton />}>
-        <Channels />
+        <Channels searchParams={searchParams} />
       </Suspense>
     </>
   );
 }
 
-/** Result of the Instagram OAuth round trip (?instagram=connected|denied|…). */
-async function Status({ searchParams }: { searchParams: PageProps<"/channels">["searchParams"] }) {
-  const value = (await searchParams).instagram;
-  const status = typeof value === "string" ? INSTAGRAM_STATUS[value] : undefined;
-  if (!status) return null;
-  return (
-    <p role="status" className="flex items-start gap-3 border border-line bg-background px-4 py-3 text-sm">
-      <span className={`mt-1.5 size-2 shrink-0 rounded-full ${status.tone === "ok" ? "bg-brand" : "bg-blush"}`} aria-hidden="true" />
-      <span>{status.text}</span>
-    </p>
-  );
-}
-
-async function Channels() {
-  const [business, connections] = await Promise.all([getBusiness(), getConnections()]);
+async function Channels({ searchParams }: { searchParams: PageProps<"/channels">["searchParams"] }) {
+  const business = await getBusiness();
   if (!business) redirect("/"); // finish onboarding first
-  const instagram = connections.find((c) => c.platform === "instagram");
+  const [{ rows, loadError }, query, profiles] = await Promise.all([listConnections(), searchParams, getConnections()]);
+  const instagram = profiles.find((c) => c.platform === "instagram");
+  const connected = new Set(rows.map((row) => row.platform));
+  const error = channelErrorMessage(oneParam(query.error));
+  const success = channelConnectedMessage(oneParam(query.connected), connected);
+  const readiness = Object.fromEntries(ALL_CHANNELS.map((channel) => [channel.id, channelReadiness(channel.id)]));
+
   return (
     <>
-      {instagram ? (
-        <InstagramAccount connection={instagram} />
-      ) : (
-        <p className="flex items-start gap-3 border border-line bg-background px-4 py-3 text-sm">
-          <span className="mt-1.5 size-2 shrink-0 rounded-full bg-blush" aria-hidden="true" />
-          <span>
-            Instagram can be connected now.{" "}
-            <span className="text-muted">It needs a professional (business or creator) account. Other platforms are coming soon.</span>
-          </span>
-        </p>
-      )}
+      {loadError ? <Notice tone="error">Connections could not be loaded. Refresh the page to try again.</Notice> : null}
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      {success ? <Notice tone="ok">{success}</Notice> : null}
+      {/* Instagram also shows its live numbers and recent posts. */}
+      {instagram ? <InstagramAccount connection={instagram} /> : null}
       <ChannelList
         touchpoints={business.touchpoints}
         name={business.name}
         summary={business.ideal_customer}
-        connected={new Map(connections.map((c) => [c.platform, c.username]))}
+        connections={rows}
+        readiness={readiness}
       />
     </>
   );
 }
 
+function Notice({ tone, children }: { tone: "error" | "ok"; children: ReactNode }) {
+  return (
+    <p className="flex items-start gap-3 border border-line bg-background px-4 py-3 text-sm" role={tone === "error" ? "alert" : "status"}>
+      <span className={`mt-1.5 size-2 shrink-0 rounded-full ${tone === "error" ? "bg-blush" : "bg-brand"}`} aria-hidden="true" />
+      <span>{children}</span>
+    </p>
+  );
+}
+
 function ChannelsSkeleton() {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" aria-label="Loading">
+    <div className="grid grid-cols-2 pt-px pl-px sm:grid-cols-3 xl:grid-cols-6" aria-label="Loading">
       {Array.from({ length: 6 }, (_, i) => (
-        <div key={i} className="h-[78px] border border-line bg-background motion-safe:animate-pulse" />
+        <div key={i} className="-mt-px -ml-px h-44 border border-line bg-background motion-safe:animate-pulse" />
       ))}
     </div>
   );

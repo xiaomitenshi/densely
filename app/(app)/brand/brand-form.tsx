@@ -50,6 +50,10 @@ export function BrandForm({
     const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
     const path = `${ownerId}/logo-${crypto.randomUUID()}.${ext}`;
     const supabase = createClient();
+    if (!supabase) {
+      setUploading(false);
+      return setUploadError("Uploads aren't available: Supabase isn't configured.");
+    }
     const { error } = await supabase.storage.from(LOGO_BUCKET).upload(path, file, { contentType: file.type });
     setUploading(false);
     if (fileRef.current) fileRef.current.value = "";
