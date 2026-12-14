@@ -1,13 +1,13 @@
--- Channel connections for OAuth. The live project already has these tables
--- (migration brand_kit_and_channel_connections was applied there and never
--- committed). This file is the repo copy: it creates the tables on a fresh
--- database and, on the existing one, tightens grants and widens the platform
--- check. It is not applied by this change.
+-- Applied to the `densely` Supabase project via the Supabase MCP (migration: channel_connection_grants).
+-- Channel connections for the OAuth flow in lib/channels. The tables were
+-- created by 20261212000400_brand_kit_and_channel_connections; the
+-- create-if-not-exists below only matters on a fresh database. On the existing
+-- one this widens the platform check (other providers) and tightens grants.
 --
--- channel_connections is profile data the signed-in user can read.
+-- channel_connections is profile data the signed-in user can read and delete.
+-- Rows are written only by the server (service role) after a real OAuth
+-- exchange, so users get no insert/update.
 -- channel_tokens holds the credential ciphertext and is service_role only.
--- anon previously had every privilege on channel_connections; RLS hid the
--- rows, but the grants were still wider than the API should allow.
 
 create table if not exists public.channel_connections (
   id uuid primary key default gen_random_uuid(),
@@ -42,7 +42,7 @@ comment on table public.channel_tokens is
 comment on column public.channel_tokens.access_token is
   'AES-256-GCM payload (v1.iv.ciphertext.tag) of a JSON credential. Do not grant this column or table to anon or authenticated.';
 
--- Keep these lists aligned with the channel ids in lib/channels.ts.
+-- Keep these lists aligned with the channel ids in lib/channels/index.ts.
 alter table public.channel_connections drop constraint if exists channel_connections_platform_check;
 alter table public.channel_connections add constraint channel_connections_platform_check
   check (platform in (
@@ -80,16 +80,9 @@ create policy "Users can view their own connections"
 on public.channel_connections for select to authenticated
 using ((select auth.uid()) = owner_id);
 
+-- Writes come only from the server (service role); drop any user write policies.
 drop policy if exists "Users can add their own connections" on public.channel_connections;
-create policy "Users can add their own connections"
-on public.channel_connections for insert to authenticated
-with check ((select auth.uid()) = owner_id);
-
 drop policy if exists "Users can update their own connections" on public.channel_connections;
-create policy "Users can update their own connections"
-on public.channel_connections for update to authenticated
-using ((select auth.uid()) = owner_id)
-with check ((select auth.uid()) = owner_id);
 
 drop policy if exists "Users can remove their own connections" on public.channel_connections;
 create policy "Users can remove their own connections"
@@ -101,7 +94,7 @@ using ((select auth.uid()) = owner_id);
 -- bypasses RLS and is the only role granted access.
 
 revoke all on table public.channel_connections from public, anon, authenticated;
-grant select, insert, update, delete on table public.channel_connections to authenticated;
+grant select, delete on table public.channel_connections to authenticated;
 grant select, insert, update, delete on table public.channel_connections to service_role;
 
 revoke all on table public.channel_tokens from public, anon, authenticated;

@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import { ChannelList } from "@/app/_dashboard/channel-list";
+import { InstagramAccount } from "@/app/_dashboard/instagram";
 import { getBusiness } from "@/lib/business";
 import { ALL_CHANNELS } from "@/lib/channels";
+import { getConnections } from "@/lib/connections";
 import { listConnections } from "@/lib/channels/connections";
 import { channelConnectedMessage, channelErrorMessage, oneParam } from "@/lib/channels/messages";
 import { channelReadiness } from "@/lib/channels/providers";
@@ -31,7 +33,8 @@ export default function ChannelsPage({ searchParams }: PageProps<"/channels">) {
 async function Channels({ searchParams }: { searchParams: PageProps<"/channels">["searchParams"] }) {
   const business = await getBusiness();
   if (!business) redirect("/"); // finish onboarding first
-  const [{ rows, loadError }, query] = await Promise.all([listConnections(), searchParams]);
+  const [{ rows, loadError }, query, profiles] = await Promise.all([listConnections(), searchParams, getConnections()]);
+  const instagram = profiles.find((c) => c.platform === "instagram");
   const connected = new Set(rows.map((row) => row.platform));
   const error = channelErrorMessage(oneParam(query.error));
   const success = channelConnectedMessage(oneParam(query.connected), connected);
@@ -42,6 +45,8 @@ async function Channels({ searchParams }: { searchParams: PageProps<"/channels">
       {loadError ? <Notice tone="error">Connections could not be loaded. Refresh the page to try again.</Notice> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
       {success ? <Notice tone="ok">{success}</Notice> : null}
+      {/* Instagram also shows its live numbers and recent posts. */}
+      {instagram ? <InstagramAccount connection={instagram} /> : null}
       <ChannelList
         touchpoints={business.touchpoints}
         name={business.name}

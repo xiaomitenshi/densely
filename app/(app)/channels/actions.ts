@@ -6,6 +6,7 @@ import { deleteConnection } from "@/lib/channels/connections";
 import { ALL_CHANNELS } from "@/lib/channels";
 import { getBusiness } from "@/lib/business";
 import { cleanTouchpoints, MAX_TOUCHPOINTS, normalizeLink } from "@/lib/onboarding/options";
+import { supabasePublicEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
 export type AddTouchpointState = { error?: string; ok?: boolean } | undefined;
@@ -14,6 +15,7 @@ export type AddTouchpointState = { error?: string; ok?: boolean } | undefined;
 export async function addTouchpoint(_: AddTouchpointState, formData: FormData): Promise<AddTouchpointState> {
   const link = normalizeLink(String(formData.get("url") ?? ""));
   if ("error" in link) return { error: link.error };
+  if (!supabasePublicEnv()) return { error: "Supabase is not configured." };
 
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();
@@ -47,4 +49,9 @@ export async function disconnectChannel(formData: FormData) {
   refresh();
   if ("error" in result) redirect(`/channels?error=${result.error}`);
   redirect("/channels");
+}
+
+/** Re-renders the page so live account data (Instagram numbers) is read again. */
+export async function refreshChannels() {
+  refresh();
 }

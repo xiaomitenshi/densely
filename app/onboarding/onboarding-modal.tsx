@@ -52,6 +52,9 @@ export function OnboardingModal() {
   const [touched, setTouched] = useState<ReadonlySet<SuggestibleKey>>(new Set());
   const [showRowErrors, setShowRowErrors] = useState(false);
   const [errors, setErrors] = useState<FieldErrors>({});
+  // Bumped when a step is blocked by validation, so the first error is brought into view.
+  const [blocked, setBlocked] = useState(0);
+  const scrollRef = useRef<HTMLDivElement>(null);
   const [state, formAction, pending] = useActionState<OnboardingState, FormData>(completeOnboarding, undefined);
 
   useEffect(() => {
@@ -60,6 +63,17 @@ export function OnboardingModal() {
   }, []);
 
   const shownErrors: FieldErrors = { ...state?.fieldErrors, ...errors };
+  const hasErrors = Object.values(shownErrors).some(Boolean);
+
+  // The step scrolls, so an error above the fold would make the button look
+  // dead: scroll the first error into view and focus its field.
+  useEffect(() => {
+    if (!blocked && !state?.fieldErrors) return;
+    const first = scrollRef.current?.querySelector<HTMLElement>("[data-field-error]");
+    if (!first) return;
+    first.scrollIntoView({ block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+    first.closest("fieldset, .flex-col")?.querySelector<HTMLElement>("input, textarea, button[aria-haspopup]")?.focus({ preventScroll: true });
+  }, [blocked, state]);
 
   // Only previews that still match what's typed in their row count.
   const suggestion = useMemo(() => {
@@ -105,12 +119,16 @@ export function OnboardingModal() {
     setErrors(e);
     setShowRowErrors(!!e.touchpoints);
     if (Object.keys(e).length === 0) setStep(1);
+    else setBlocked((n) => n + 1);
   };
 
   const submit = () => {
     const e = validateCustomers(effective);
     setErrors(e);
-    if (Object.keys(e).length > 0) return;
+    if (Object.keys(e).length > 0) {
+      setBlocked((n) => n + 1);
+      return;
+    }
     const fd = new FormData();
     for (const [key, value] of Object.entries(effective)) {
       if (Array.isArray(value)) value.forEach((v) => fd.append(key, v));
@@ -168,7 +186,7 @@ export function OnboardingModal() {
             </h2>
           </header>
 
-          <div className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-6 [scrollbar-gutter:stable] sm:px-8">
+          <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-6 py-6 [scrollbar-gutter:stable] sm:px-8">
             {step === 0 ? (
               <>
                 <Field label="Business / Personality" error={shownErrors.name}>
@@ -265,10 +283,10 @@ export function OnboardingModal() {
           </div>
 
           {/* Outside the scroll area so a save error is always visible. */}
-          {state?.error && (
+          {(state?.error || (blocked > 0 && hasErrors)) && (
             <p role="alert" className="flex items-center gap-3 border-t border-line bg-surface px-6 py-2.5 text-sm sm:px-8">
               <span className="size-2 shrink-0 rounded-full bg-blush" aria-hidden="true" />
-              {state.error}
+              {state?.error ?? "Please check the highlighted fields."}
             </p>
           )}
           <footer className="flex items-center justify-between gap-3 border-t border-line px-6 py-4 sm:px-8">
@@ -410,7 +428,7 @@ function TouchpointRow({
 
 function FieldError({ id, children }: { id: string; children: React.ReactNode }) {
   return (
-    <p id={id} className="flex items-center gap-2 text-xs text-foreground">
+    <p id={id} data-field-error className="flex items-center gap-2 text-xs text-foreground">
       <span className="size-1.5 shrink-0 rounded-full bg-blush" aria-hidden="true" />
       {children}
     </p>

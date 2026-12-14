@@ -152,3 +152,20 @@ export function channelsFromTouchpoints(touchpoints: string[]): Map<string, stri
   }
   return found;
 }
+
+// Link hubs and code hosts aren't social channels here, but they aren't the
+// business's own website either.
+const NOT_WEBSITES = ["linktr.ee", "github.com", "bsky.app", "threads.com"];
+
+/** The first touchpoint that is the business's own website (not a social profile), if any. */
+export function websiteFromTouchpoints(touchpoints: string[]): string | null {
+  for (const raw of touchpoints) {
+    try {
+      const host = new URL(raw).hostname.replace(/^(www|m|mobile)\./, "");
+      if (!channelFor(host) && !NOT_WEBSITES.some((h) => host === h || host.endsWith(`.${h}`))) return raw;
+    } catch {
+      // ignore
+    }
+  }
+  return null;
+}

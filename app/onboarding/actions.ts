@@ -2,6 +2,7 @@
 
 import { refresh } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { supabasePublicEnv } from "@/lib/supabase/env";
 import { parseOnboarding, type FieldErrors } from "@/lib/onboarding/options";
 
 export type OnboardingState = { error?: string; fieldErrors?: FieldErrors } | undefined;
@@ -17,6 +18,7 @@ export async function completeOnboarding(_: OnboardingState, formData: FormData)
     marketing_goals: formData.getAll("marketing_goals").map(String),
   });
   if ("errors" in parsed) return { error: "Please check the highlighted fields.", fieldErrors: parsed.errors };
+  if (!supabasePublicEnv()) return { error: "Supabase is not configured." };
 
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();

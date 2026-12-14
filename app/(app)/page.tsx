@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { getBusiness } from "@/lib/business";
+import { getConnections } from "@/lib/connections";
 import { Dashboard } from "../_dashboard/dashboard";
 import { OnboardingModal } from "../onboarding/onboarding-modal";
 
@@ -14,7 +15,7 @@ async function Workspace() {
       </>
     );
   }
-  return <Dashboard business={business} />;
+  return <Dashboard business={business} connections={await getConnections()} />;
 }
 
 function WorkspaceSkeleton() {
