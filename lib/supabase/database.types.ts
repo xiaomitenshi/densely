@@ -16,14 +16,67 @@ export type Database = {
   }
   public: {
     Tables: {
+      blog_posts: {
+        Row: {
+          content: Json
+          created_at: string
+          description: string
+          id: string
+          illustration_count: number
+          illustration_style: string
+          images: Json
+          images_status: string
+          model: string | null
+          owner_id: string
+          title: string
+          topic: string
+          updated_at: string
+        }
+        Insert: {
+          content: Json
+          created_at?: string
+          description: string
+          id?: string
+          illustration_count?: number
+          illustration_style?: string
+          images?: Json
+          images_status?: string
+          model?: string | null
+          owner_id?: string
+          title: string
+          topic: string
+          updated_at?: string
+        }
+        Update: {
+          content?: Json
+          created_at?: string
+          description?: string
+          id?: string
+          illustration_count?: number
+          illustration_style?: string
+          images?: Json
+          images_status?: string
+          model?: string | null
+          owner_id?: string
+          title?: string
+          topic?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       businesses: {
         Row: {
+          brand_kit: Json | null
+          brand_kit_at: string | null
           created_at: string
           customer_base: string | null
           customer_regions: string[]
           customer_type: string
           id: string
           ideal_customer: string
+          logo_mode: string
+          logo_path: string | null
+          logo_url: string | null
           marketing_goals: string[]
           name: string
           owner_id: string
@@ -31,12 +84,17 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          brand_kit?: Json | null
+          brand_kit_at?: string | null
           created_at?: string
           customer_base?: string | null
           customer_regions?: string[]
           customer_type: string
           id?: string
           ideal_customer: string
+          logo_mode?: string
+          logo_path?: string | null
+          logo_url?: string | null
           marketing_goals?: string[]
           name: string
           owner_id?: string
@@ -44,12 +102,17 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          brand_kit?: Json | null
+          brand_kit_at?: string | null
           created_at?: string
           customer_base?: string | null
           customer_regions?: string[]
           customer_type?: string
           id?: string
           ideal_customer?: string
+          logo_mode?: string
+          logo_path?: string | null
+          logo_url?: string | null
           marketing_goals?: string[]
           name?: string
           owner_id?: string
@@ -57,6 +120,83 @@ export type Database = {
           updated_at?: string
         }
         Relationships: []
+      }
+      channel_connections: {
+        Row: {
+          account_type: string | null
+          avatar_url: string | null
+          connected_at: string
+          external_id: string
+          followers_count: number | null
+          follows_count: number | null
+          id: string
+          media_count: number | null
+          name: string | null
+          owner_id: string
+          platform: string
+          synced_at: string
+          username: string
+        }
+        Insert: {
+          account_type?: string | null
+          avatar_url?: string | null
+          connected_at?: string
+          external_id: string
+          followers_count?: number | null
+          follows_count?: number | null
+          id?: string
+          media_count?: number | null
+          name?: string | null
+          owner_id?: string
+          platform: string
+          synced_at?: string
+          username: string
+        }
+        Update: {
+          account_type?: string | null
+          avatar_url?: string | null
+          connected_at?: string
+          external_id?: string
+          followers_count?: number | null
+          follows_count?: number | null
+          id?: string
+          media_count?: number | null
+          name?: string | null
+          owner_id?: string
+          platform?: string
+          synced_at?: string
+          username?: string
+        }
+        Relationships: []
+      }
+      channel_tokens: {
+        Row: {
+          access_token: string
+          connection_id: string
+          expires_at: string | null
+          refreshed_at: string
+        }
+        Insert: {
+          access_token: string
+          connection_id: string
+          expires_at?: string | null
+          refreshed_at?: string
+        }
+        Update: {
+          access_token?: string
+          connection_id?: string
+          expires_at?: string | null
+          refreshed_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "channel_tokens_connection_id_fkey"
+            columns: ["connection_id"]
+            isOneToOne: true
+            referencedRelation: "channel_connections"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {

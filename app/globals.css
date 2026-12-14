@@ -157,3 +157,46 @@ body {
     @apply text-sm font-medium text-foreground;
   }
 }
+
+/*
+ * Quiet scroll area for long text (the dashboard summary): a thin, faint
+ * scrollbar, and soft fades on whichever edge has more text behind it. The
+ * fades follow the scroll position (scroll-driven animation); when the text
+ * fits, the timeline is inactive and nothing is masked.
+ */
+@property --fade-top {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+@property --fade-bottom {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+.summary-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgb(255 255 255 / 0.2) transparent;
+}
+@supports (animation-timeline: scroll()) {
+  .summary-scroll {
+    mask-image: linear-gradient(to bottom, transparent, #000 var(--fade-top), #000 calc(100% - var(--fade-bottom)), transparent);
+    animation: summary-fade linear both;
+    animation-timeline: scroll(self);
+  }
+}
+@keyframes summary-fade {
+  from {
+    --fade-top: 0px;
+    --fade-bottom: 1.25rem;
+  }
+  15%,
+  85% {
+    --fade-top: 1.25rem;
+    --fade-bottom: 1.25rem;
+  }
+  to {
+    --fade-top: 1.25rem;
+    --fade-bottom: 0px;
+  }
+}

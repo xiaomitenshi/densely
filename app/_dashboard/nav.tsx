@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 
 /** Small geometric glyphs built from the brand primitives (squares + circles). */
 const ICONS = {
@@ -11,6 +12,12 @@ const ICONS = {
       <rect x="9" y="2" width="5" height="5" />
       <rect x="2" y="9" width="5" height="5" />
       <circle cx="11.5" cy="11.5" r="2.5" />
+    </>
+  ),
+  brand: (
+    <>
+      <rect x="2.5" y="2.5" width="11" height="11" />
+      <circle cx="8" cy="8" r="2.75" />
     </>
   ),
   channels: (
@@ -47,10 +54,11 @@ type Item = { id: keyof typeof ICONS; label: string; href?: string };
 
 export const NAV: Item[] = [
   { id: "overview", label: "Overview", href: "/" },
+  { id: "brand", label: "Brand", href: "/brand" },
   { id: "channels", label: "Channels", href: "/channels" },
   { id: "campaigns", label: "Campaigns" },
   { id: "audience", label: "Audience" },
-  { id: "content", label: "Content" },
+  { id: "content", label: "Blog", href: "/blog" },
   { id: "analytics", label: "Analytics" },
 ];
 const SETTINGS: Item = { id: "settings", label: "Settings" };
@@ -91,9 +99,24 @@ function NavItem({ item, active }: { item: Item; active: boolean }) {
 const isActive = (pathname: string, href?: string) =>
   !!href && (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
 
+// On dynamic routes (e.g. /blog/[id]) the pathname is request-time data, so
+// the components reading it sit in Suspense; the fallback is the same nav
+// without the active highlight, so the shell still prerenders.
+
 /** Sidebar navigation (desktop). */
 export function SideNav() {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<SideNavView pathname="" />}>
+      <SideNavLive />
+    </Suspense>
+  );
+}
+
+function SideNavLive() {
+  return <SideNavView pathname={usePathname()} />;
+}
+
+function SideNavView({ pathname }: { pathname: string }) {
   return (
     <nav aria-label="Main" className="flex flex-1 flex-col gap-0.5 p-3">
       {NAV.map((item) => (
@@ -108,7 +131,18 @@ export function SideNav() {
 
 /** Built sections as tabs under the mobile top bar (the sidebar is hidden below md). */
 export function MobileNav() {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<MobileNavView pathname="" />}>
+      <MobileNavLive />
+    </Suspense>
+  );
+}
+
+function MobileNavLive() {
+  return <MobileNavView pathname={usePathname()} />;
+}
+
+function MobileNavView({ pathname }: { pathname: string }) {
   return (
     <nav aria-label="Main" className="flex gap-1 border-b border-line bg-background px-3 md:hidden">
       {NAV.filter((i) => i.href).map((item) => {

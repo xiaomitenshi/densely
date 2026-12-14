@@ -10,8 +10,13 @@
 // Deployed with verify_jwt = true: only signed-in users (supabase-js
 // functions.invoke sends the session JWT) can call it.
 //
+// With { input, brand: true } it instead reads the site's design language
+// (colors, fonts, corners, depth, voice) into a brand kit; see brand.ts.
+//
 // Safety: http(s) only, DNS-resolved private/loopback/link-local addresses are
 // refused at every redirect hop, 6s timeout, 512 KB read cap, HTML only.
+
+import { type BrandKit, readBrand } from "./brand.ts";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -21,6 +26,7 @@ const CORS = {
 
 const TIMEOUT_MS = 6000;
 const MAX_BYTES = 512 * 1024;
+const MAX_CSS_BYTES = 1024 * 1024;
 const MAX_REDIRECTS = 5;
 const CACHE_TTL_MS = 10 * 60 * 1000;
 // Social sites throttle cloud IPs intermittently; retry failed reads sooner.
@@ -195,14 +201,29 @@ async function assertPublicHost(hostname: string): Promise<void> {
 /* -------------------------------------------------------------------------- */
 
 async function fetchHtml(start: URL): Promise<{ html: string; finalUrl: URL } | null> {
+  const res = await fetchText(start, "html");
+  return res ? { html: res.text, finalUrl: res.finalUrl } : null;
+}
+
+/** Stylesheets for the brand kit (same SSRF guard, larger cap). */
+async function fetchCss(url: URL): Promise<string | null> {
+  return (await fetchText(url, "css"))?.text ?? null;
+}
+
+async function fetchText(start: URL, kind: "html" | "css"): Promise<{ text: string; finalUrl: URL } | null> {
   let url = start;
   const signal = AbortSignal.timeout(TIMEOUT_MS);
+  const maxBytes = kind === "css" ? MAX_CSS_BYTES : MAX_BYTES;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     await assertPublicHost(url.hostname);
     const res = await fetch(url, {
       redirect: "manual",
       signal,
-      headers: { "User-Agent": USER_AGENT, Accept: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5", "Accept-Language": "en" },
+      headers: {
+        "User-Agent": USER_AGENT,
+        Accept: kind === "css" ? "text/css,*/*;q=0.1" : "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
+        "Accept-Language": "en",
+      },
     });
     if (res.status >= 300 && res.status < 400) {
       const location = res.headers.get("location");
@@ -214,15 +235,16 @@ async function fetchHtml(start: URL): Promise<{ html: string; finalUrl: URL } | 
       continue;
     }
     const type = res.headers.get("content-type") ?? "";
-    if (!res.ok || !/text\/html|application\/xhtml/i.test(type) || !res.body) {
+    const typeOk = kind === "css" ? !/html|image|video|audio|font/i.test(type) : /text\/html|application\/xhtml/i.test(type);
+    if (!res.ok || !typeOk || !res.body) {
       await res.body?.cancel();
       return null;
     }
-    // Read at most MAX_BYTES; the <head> is all we need.
+    // Read at most maxBytes; for previews the <head> is all we need.
     const reader = res.body.getReader();
     const chunks: Uint8Array[] = [];
     let size = 0;
-    while (size < MAX_BYTES) {
+    while (size < maxBytes) {
       const { done, value } = await reader.read();
       if (done) break;
       chunks.push(value);
@@ -235,7 +257,7 @@ async function fetchHtml(start: URL): Promise<{ html: string; finalUrl: URL } | 
       bytes.set(c.subarray(0, Math.min(c.byteLength, size - offset)), offset);
       offset += c.byteLength;
     }
-    return { html: new TextDecoder("utf-8", { fatal: false }).decode(bytes), finalUrl: url };
+    return { text: new TextDecoder("utf-8", { fatal: false }).decode(bytes), finalUrl: url };
   }
   return null;
 }
@@ -488,7 +510,30 @@ async function preview(url: URL): Promise<Preview> {
 /* Handler                                                                    */
 /* -------------------------------------------------------------------------- */
 
-function json(body: Preview | Failure, status = 200) {
+const brandCache = new Map<string, { at: number; value: BrandKit }>();
+
+async function brandKit(url: URL): Promise<{ ok: true; kit: BrandKit } | Failure> {
+  if (detectPlatform(url.hostname)) {
+    return { ok: false, error: "Brand kits are read from a website, not a social profile." };
+  }
+  const key = normalize(url);
+  const hit = brandCache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_TTL_MS) return { ok: true, kit: hit.value };
+  let page: { html: string; finalUrl: URL } | null = null;
+  try {
+    page = await fetchHtml(url);
+  } catch {
+    // fall through
+  }
+  if (!page) return { ok: false, error: "We couldn't read that website.", hint: "It may block automated visits or be offline." };
+  const head = parseHead(page.html, page.finalUrl);
+  const kit = await readBrand(page.html, page.finalUrl, head, (u) => fetchCss(u), decodeEntities, attrs);
+  brandCache.set(key, { at: Date.now(), value: kit });
+  if (brandCache.size > 100) brandCache.delete(brandCache.keys().next().value!);
+  return { ok: true, kit };
+}
+
+function json(body: Preview | Failure | { ok: true; kit: BrandKit }, status = 200) {
   return new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json" } });
 }
 
@@ -497,8 +542,9 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ ok: false, error: "Use POST." }, 405);
 
   let input: unknown;
+  let brand: unknown;
   try {
-    ({ input } = await req.json());
+    ({ input, brand } = await req.json());
   } catch {
     return json({ ok: false, error: "Send JSON like { \"input\": \"acme.com\" }." }, 400);
   }
@@ -508,5 +554,6 @@ Deno.serve(async (req) => {
   // Invalid input is a normal outcome for a live preview, so answer 200.
   if ("ok" in parsed) return json(parsed);
 
+  if (brand === true) return json(await brandKit(parsed.url));
   return json(await preview(parsed.url));
 });

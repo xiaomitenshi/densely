@@ -14,7 +14,17 @@ function suggestBio(summary: string) {
 }
 
 /** Channel directory: popular platforms, then other touchpoint platforms, then every group. */
-export function ChannelList({ touchpoints, name, summary }: { touchpoints: string[]; name: string; summary: string }) {
+export function ChannelList({
+  touchpoints,
+  name,
+  summary,
+  connected,
+}: {
+  touchpoints: string[];
+  name: string;
+  summary: string;
+  connected: Map<string, string>; // channel id → connected username
+}) {
   const linked = channelsFromTouchpoints(touchpoints);
   const [popular, ...groups] = CHANNEL_GROUPS;
   // Popular platforms always show in full (with the handle when linked); other
@@ -30,7 +40,7 @@ export function ChannelList({ touchpoints, name, summary }: { touchpoints: strin
       <Group title={popular.title} count={popular.channels.length} columns="grid-cols-2 sm:grid-cols-3 xl:grid-cols-6"
         action={<SetupPopular platforms={setup} suggestedHandle={suggestHandle(name)} bio={suggestBio(summary)} />}>
         {popular.channels.map((c) => (
-          <ChannelTile key={c.id} channel={c} handle={linked.get(c.id)} />
+          <ChannelTile key={c.id} channel={c} handle={linked.get(c.id)} connectedAs={connected.get(c.id)} />
         ))}
       </Group>
       {yours.length > 0 && (
@@ -104,9 +114,13 @@ function Logo({ channel }: { channel: Channel }) {
   );
 }
 
+// Platforms whose account connection (OAuth) is built, with their start route.
+const CONNECT_ROUTES: Record<string, string> = { instagram: "/channels/instagram/connect" };
+
 /** `handle` is set (possibly "") when the platform is one of the touchpoints. */
-function ChannelTile({ channel, handle }: { channel: Channel; handle?: string }) {
+function ChannelTile({ channel, handle, connectedAs }: { channel: Channel; handle?: string; connectedAs?: string }) {
   const fromTouchpoints = handle !== undefined;
+  const connectRoute = CONNECT_ROUTES[channel.id];
   return (
     <li className="relative -mt-px -ml-px flex flex-col gap-4 border border-line bg-background p-5">
       {fromTouchpoints && (
@@ -116,16 +130,34 @@ function ChannelTile({ channel, handle }: { channel: Channel; handle?: string })
       <div className="min-w-0">
         <p className="truncate text-sm font-semibold">{channel.name}</p>
         <p className="truncate text-xs text-muted">
-          {fromTouchpoints ? <span className="text-foreground">{handle || "Linked"}</span> : channel.about}
+          {connectedAs ? (
+            <span className="text-foreground">@{connectedAs}</span>
+          ) : fromTouchpoints ? (
+            <span className="text-foreground">{handle || "Linked"}</span>
+          ) : (
+            channel.about
+          )}
         </p>
       </div>
-      {/* Connecting needs per-platform OAuth apps; not built yet. */}
-      <span
-        className="self-start border border-line px-2 py-0.5 text-[11px] font-medium text-muted"
-        title="Connecting accounts is coming soon"
-      >
-        Connect · Soon
-      </span>
+      {connectedAs ? (
+        <span className="flex items-center gap-1.5 self-start border border-line px-2 py-0.5 text-[11px] font-medium">
+          <span className="size-1.5 rounded-full bg-blush" aria-hidden="true" />
+          Connected
+        </span>
+      ) : connectRoute ? (
+        // A plain link: the route handler redirects to Instagram (no prefetch).
+        <a href={connectRoute} className="btn btn-primary h-7 self-start px-3 text-xs">
+          Connect
+        </a>
+      ) : (
+        // Other platforms need their own OAuth apps; not built yet.
+        <span
+          className="self-start border border-line px-2 py-0.5 text-[11px] font-medium text-muted"
+          title="Connecting accounts is coming soon"
+        >
+          Connect · Soon
+        </span>
+      )}
     </li>
   );
 }
