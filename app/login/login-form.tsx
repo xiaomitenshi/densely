@@ -20,10 +20,10 @@ export function LoginForm() {
   const copy = COPY[mode];
 
   return (
-    <div className="flex w-full max-w-[380px] flex-col gap-8">
+    <div className="flex w-full max-w-[380px] flex-col gap-[clamp(0.75rem,4dvh,2rem)]">
       <h1 className="text-[28px] leading-tight font-semibold tracking-tight">{copy.title}</h1>
 
-      <form action={mode === "login" ? loginAction : signupAction} className="flex flex-col gap-5">
+      <form action={mode === "login" ? loginAction : signupAction} className="flex flex-col gap-[clamp(0.5rem,2.5dvh,1.25rem)]">
         <label className="flex flex-col gap-2">
           <span className="label">Email</span>
           <input name="email" type="email" required autoComplete="email" placeholder="you@company.com" className="field" />

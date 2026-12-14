@@ -8,10 +8,10 @@ export const metadata: Metadata = { title: "Sign in" };
 
 export default function LoginPage() {
   return (
-    <main className="grid flex-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <section className="flex flex-col px-6 py-8 sm:px-12">
+    <main className="grid h-dvh min-h-0 grid-rows-[minmax(0,1fr)] overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+      <section className="flex min-h-0 flex-col px-6 py-[clamp(0.5rem,3dvh,1.5rem)] sm:px-12">
         <Logo />
-        <div className="flex flex-1 items-center justify-center py-12">
+        <div className="flex min-h-0 flex-1 items-center justify-center">
           <LoginForm />
         </div>
       </section>
