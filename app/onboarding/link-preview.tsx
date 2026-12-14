@@ -51,6 +51,14 @@ export function LinkPreview({
     let cancelled = false;
     const timer = setTimeout(async () => {
       const supabase = createClient();
+      if (!supabase) {
+        if (!cancelled) {
+          const result: LinkPreviewResult = { ok: false, error: "Supabase is not configured." };
+          setResolved({ query, result });
+          report(result);
+        }
+        return;
+      }
       const { data, error } = await supabase.functions.invoke<LinkPreviewResult>("link-preview", {
         body: { input: query },
       });
