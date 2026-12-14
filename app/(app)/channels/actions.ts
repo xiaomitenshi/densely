@@ -3,6 +3,7 @@
 import { refresh } from "next/cache";
 import { getBusiness } from "@/lib/business";
 import { cleanTouchpoints, MAX_TOUCHPOINTS, normalizeLink } from "@/lib/onboarding/options";
+import { supabasePublicEnv } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
 export type AddTouchpointState = { error?: string; ok?: boolean } | undefined;
@@ -11,6 +12,7 @@ export type AddTouchpointState = { error?: string; ok?: boolean } | undefined;
 export async function addTouchpoint(_: AddTouchpointState, formData: FormData): Promise<AddTouchpointState> {
   const link = normalizeLink(String(formData.get("url") ?? ""));
   if ("error" in link) return { error: link.error };
+  if (!supabasePublicEnv()) return { error: "Supabase is not configured." };
 
   const supabase = await createClient();
   const { data: auth } = await supabase.auth.getClaims();

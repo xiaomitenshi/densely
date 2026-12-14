@@ -1,5 +1,8 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { connection } from "next/server";
 import { Logo } from "@/components/brand/logo";
+import { supabasePublicEnv } from "@/lib/supabase/env";
 import { Density, Orbits, Stack } from "@/components/brand/illustrations";
 import { WaveField } from "@/components/brand/wave-field";
 import { LoginForm } from "./login-form";
@@ -12,7 +15,9 @@ export default function LoginPage() {
       <section className="flex min-h-0 flex-col px-6 py-[clamp(0.5rem,3dvh,1.5rem)] sm:px-12">
         <Logo />
         <div className="flex min-h-0 flex-1 items-center justify-center">
-          <LoginForm />
+          <Suspense fallback={<LoginFormFallback />}>
+            <LoginGate />
+          </Suspense>
         </div>
       </section>
 
@@ -36,4 +41,14 @@ export default function LoginPage() {
 
 function Tile({ children }: { children: React.ReactNode }) {
   return <div className="grid place-items-center bg-[#0b0a10] p-6 xl:p-10">{children}</div>;
+}
+
+/** Reads env at request time so the build doesn't freeze "configured" or not. */
+async function LoginGate() {
+  await connection();
+  return <LoginForm configured={supabasePublicEnv() !== null} />;
+}
+
+function LoginFormFallback() {
+  return <div className="h-72 w-full max-w-[380px] border border-line bg-background motion-safe:animate-pulse" aria-label="Loading" />;
 }

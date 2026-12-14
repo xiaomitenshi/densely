@@ -1,9 +1,10 @@
 import { createBrowserClient } from "@supabase/ssr";
 import type { Database } from "./database.types";
+import { supabasePublicEnv } from "./env";
 
+/** Browser client, or null when the public Supabase env vars are missing. */
 export function createClient() {
-  return createBrowserClient<Database>(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!,
-  );
+  const env = supabasePublicEnv();
+  if (!env) return null;
+  return createBrowserClient<Database>(env.url, env.key);
 }

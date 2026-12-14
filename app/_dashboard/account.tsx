@@ -1,7 +1,9 @@
 import { createClient } from "@/lib/supabase/server";
+import { supabasePublicEnv } from "@/lib/supabase/env";
 import { signout } from "@/app/login/actions";
 
 async function getEmail() {
+  if (!supabasePublicEnv()) return "";
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   return (data?.claims?.email as string | undefined) ?? "";

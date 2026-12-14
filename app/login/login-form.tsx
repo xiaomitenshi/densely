@@ -10,14 +10,50 @@ const COPY = {
   signup: { title: "Create your account", cta: "Create account", pending: "Creating account…", switchText: "Already have an account?", switchCta: "Sign in" },
 } as const;
 
-export function LoginForm() {
+export function LoginForm({ configured = true }: { configured?: boolean }) {
   const [mode, setMode] = useState<Mode>("login");
+  const [email, setEmail] = useState("");
   const [loginState, loginAction, loggingIn] = useActionState<AuthState, FormData>(login, undefined);
   const [signupState, signupAction, signingUp] = useActionState<AuthState, FormData>(signup, undefined);
 
   const state = mode === "login" ? loginState : signupState;
   const pending = mode === "login" ? loggingIn : signingUp;
   const copy = COPY[mode];
+
+  if (!configured) {
+    return (
+      <div className="flex w-full max-w-[380px] flex-col gap-[clamp(0.75rem,4dvh,2rem)]">
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">
+          Sign in to <EditorWord>Zensely</EditorWord>
+        </h1>
+        <Notice tone="error">Supabase is not configured.</Notice>
+        <p className="text-sm text-muted">
+          Add the project URL and publishable key, then restart the app.
+        </p>
+      </div>
+    );
+  }
+
+  if (mode === "signup" && signupState?.message) {
+    return (
+      <div className="flex w-full max-w-[380px] flex-col gap-[clamp(0.75rem,4dvh,2rem)]">
+        <h1 className="text-[28px] leading-tight font-semibold tracking-tight">Check your email</h1>
+        <Notice tone="info">{signupState.message}</Notice>
+        <p className="text-sm text-muted">
+          {email ? (
+            <>
+              We sent the link to <span className="text-foreground">{email}</span>. Open it to confirm your account, then sign in.
+            </>
+          ) : (
+            "Open the link to confirm your account, then sign in."
+          )}
+        </p>
+        <button type="button" onClick={() => setMode("login")} className="btn btn-primary w-full">
+          Back to sign in
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="flex w-full max-w-[380px] flex-col gap-[clamp(0.75rem,4dvh,2rem)]">
@@ -26,16 +62,16 @@ export function LoginForm() {
       <form action={mode === "login" ? loginAction : signupAction} className="flex flex-col gap-[clamp(0.5rem,2.5dvh,1.25rem)]">
         <label className="flex flex-col gap-2">
           <span className="label">Email</span>
-          <input name="email" type="email" required autoComplete="email" placeholder="you@company.com" className="field" />
+          <input name="email" type="email" required autoComplete="email" placeholder="you@company.com"
+            value={email} onChange={(e) => setEmail(e.target.value)} className="field" />
         </label>
         <label className="flex flex-col gap-2">
           <span className="label">Password</span>
-          <input name="password" type="password" required minLength={6} placeholder="••••••••"
+          <input name="password" type="password" required minLength={6} placeholder="At least 6 characters"
             autoComplete={mode === "login" ? "current-password" : "new-password"} className="field" />
         </label>
 
         {state?.error && <Notice tone="error">{state.error}</Notice>}
-        {state?.message && <Notice tone="info">{state.message}</Notice>}
 
         <button type="submit" disabled={pending} className="btn btn-primary mt-1 w-full">
           {pending ? copy.pending : copy.cta}
