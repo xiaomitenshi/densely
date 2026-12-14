@@ -1,6 +1,9 @@
 "use server";
 
 import { refresh } from "next/cache";
+import { redirect } from "next/navigation";
+import { deleteConnection } from "@/lib/channels/connections";
+import { ALL_CHANNELS } from "@/lib/channels";
 import { getBusiness } from "@/lib/business";
 import { cleanTouchpoints, MAX_TOUCHPOINTS, normalizeLink } from "@/lib/onboarding/options";
 import { createClient } from "@/lib/supabase/server";
@@ -28,4 +31,20 @@ export async function addTouchpoint(_: AddTouchpointState, formData: FormData): 
 
   refresh();
   return { ok: true };
+}
+
+/** Removes the signed-in user's connection for one platform, including the stored credential. */
+export async function disconnectChannel(formData: FormData) {
+  const platform = String(formData.get("platform") ?? "");
+  if (!ALL_CHANNELS.some((channel) => channel.id === platform)) redirect("/channels?error=unsupported");
+
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  const userId = data?.claims?.sub;
+  if (!userId) redirect("/login");
+
+  const result = await deleteConnection(userId, platform);
+  refresh();
+  if ("error" in result) redirect(`/channels?error=${result.error}`);
+  redirect("/channels");
 }

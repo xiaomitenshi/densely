@@ -58,6 +58,75 @@ export type Database = {
         }
         Relationships: []
       }
+      channel_connections: {
+        Row: {
+          account_type: string | null
+          avatar_url: string | null
+          connected_at: string
+          external_id: string
+          followers_count: number | null
+          follows_count: number | null
+          id: string
+          media_count: number | null
+          name: string | null
+          owner_id: string
+          platform: string
+          synced_at: string
+          username: string
+        }
+        Insert: {
+          account_type?: string | null
+          avatar_url?: string | null
+          connected_at?: string
+          external_id: string
+          followers_count?: number | null
+          follows_count?: number | null
+          id?: string
+          media_count?: number | null
+          name?: string | null
+          owner_id?: string
+          platform: string
+          synced_at?: string
+          username: string
+        }
+        Update: {
+          account_type?: string | null
+          avatar_url?: string | null
+          connected_at?: string
+          external_id?: string
+          followers_count?: number | null
+          follows_count?: number | null
+          id?: string
+          media_count?: number | null
+          name?: string | null
+          owner_id?: string
+          platform?: string
+          synced_at?: string
+          username?: string
+        }
+        Relationships: []
+      }
+      channel_tokens: {
+        Row: {
+          access_token: string
+          connection_id: string
+          expires_at: string | null
+          refreshed_at: string
+        }
+        Insert: {
+          access_token: string
+          connection_id: string
+          expires_at?: string | null
+          refreshed_at?: string
+        }
+        Update: {
+          access_token?: string
+          connection_id?: string
+          expires_at?: string | null
+          refreshed_at?: string
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
