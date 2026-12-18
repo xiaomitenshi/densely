@@ -66,17 +66,17 @@ export type Database = {
       }
       businesses: {
         Row: {
+          brand_fonts: Json
           brand_kit: Json | null
           brand_kit_at: string | null
+          brand_logos: Json
+          brand_style: Json
           created_at: string
           customer_base: string | null
           customer_regions: string[]
           customer_type: string
           id: string
           ideal_customer: string
-          logo_mode: string
-          logo_path: string | null
-          logo_url: string | null
           marketing_goals: string[]
           name: string
           owner_id: string
@@ -84,17 +84,17 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          brand_fonts?: Json
           brand_kit?: Json | null
           brand_kit_at?: string | null
+          brand_logos?: Json
+          brand_style?: Json
           created_at?: string
           customer_base?: string | null
           customer_regions?: string[]
           customer_type: string
           id?: string
           ideal_customer: string
-          logo_mode?: string
-          logo_path?: string | null
-          logo_url?: string | null
           marketing_goals?: string[]
           name: string
           owner_id?: string
@@ -102,17 +102,17 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          brand_fonts?: Json
           brand_kit?: Json | null
           brand_kit_at?: string | null
+          brand_logos?: Json
+          brand_style?: Json
           created_at?: string
           customer_base?: string | null
           customer_regions?: string[]
           customer_type?: string
           id?: string
           ideal_customer?: string
-          logo_mode?: string
-          logo_path?: string | null
-          logo_url?: string | null
           marketing_goals?: string[]
           name?: string
           owner_id?: string

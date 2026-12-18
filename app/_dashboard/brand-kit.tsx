@@ -1,7 +1,10 @@
 import { parseBrandKit, type BrandKit } from "@/lib/brand-kit";
 import { websiteFromTouchpoints } from "@/lib/channels";
 import type { Tables } from "@/lib/supabase/database.types";
-import { FirstBrandKitRead, RereadBrandKit } from "./brand-kit-action";
+import { brandIdentity } from "@/lib/brand";
+import { parseBrandFonts } from "@/lib/fonts";
+import { openAIConfigured } from "@/lib/openai";
+import { BuildWithAI, FirstBrandKitRead, RereadBrandKit } from "./brand-kit-action";
 
 const GENERIC: Record<BrandKit["fonts"][number]["category"], string> = {
   serif: "serif",
@@ -29,6 +32,8 @@ const host = (url: string) => {
 export function BrandKitPanel({ business }: { business: Tables<"businesses"> }) {
   const kit = parseBrandKit(business.brand_kit);
   const website = websiteFromTouchpoints(business.touchpoints);
+  const ai = openAIConfigured();
+  const basis = aiBasis(business, kit);
 
   return (
     <section className="border border-line bg-background" aria-labelledby="brand-kit-title">
@@ -38,23 +43,36 @@ export function BrandKitPanel({ business }: { business: Tables<"businesses"> }) 
         </h2>
         {kit && (
           <span className="text-xs text-muted">
-            from{" "}
-            <a href={kit.source} target="_blank" rel="noreferrer" className="hover:underline">
-              {host(kit.source)}
-            </a>{" "}
+            {kit.origin === "ai" ? (
+              "built with AI"
+            ) : (
+              <>
+                from{" "}
+                <a href={kit.source} target="_blank" rel="noreferrer" className="hover:underline">
+                  {host(kit.source)}
+                </a>
+              </>
+            )}{" "}
             · {new Intl.DateTimeFormat("en", { month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(kit.analyzedAt))}
           </span>
         )}
-        <div className="ml-auto">{kit && website && <RereadBrandKit />}</div>
+        <div className="ml-auto flex items-center gap-2">
+          {kit && ai && <BuildWithAI basis={basis} compact />}
+          {kit && website && <RereadBrandKit />}
+        </div>
       </header>
       {kit ? (
         <Kit kit={kit} />
       ) : website ? (
-        <FirstBrandKitRead host={host(website)} />
+        <FirstBrandKitRead host={host(website)} basis={basis} />
       ) : (
-        <p className="px-6 py-10 text-center text-sm text-muted">
-          Add your website as a touchpoint and we&apos;ll read its colors, type, shapes and voice here.
-        </p>
+        <div className="flex flex-col items-center gap-6 px-6 py-10 text-center">
+          {ai ? (
+            <BuildWithAI basis={basis} intro="No website to read yet" />
+          ) : (
+            <p className="text-sm text-muted">Add your website as a touchpoint and we&apos;ll read its colors, type, shapes and voice here.</p>
+          )}
+        </div>
       )}
     </section>
   );
@@ -65,6 +83,7 @@ function Kit({ kit }: { kit: BrandKit }) {
   const brandColors = kit.colors.filter((c) => c.role === "primary" || c.role === "secondary" || c.role === "accent");
   const baseColors = kit.colors.filter((c) => c.role === "background" || c.role === "text");
   const radius = kit.shape.radius === null ? null : Math.min(kit.shape.radius, 24);
+  const voiceText = kit.origin === "ai" ? "Voice is set by the traits above." : "Not enough text on the page to read the voice.";
 
   return (
     <div className="flex flex-col">
@@ -95,6 +114,14 @@ function Kit({ kit }: { kit: BrandKit }) {
         </Cell>
 
         <Cell title="Type">
+          {/* One sheet per family, so a font that isn't on Google Fonts can't break the others. */}
+          {kit.fonts.map((f) => (
+            <link
+              key={`css-${f.family}`}
+              rel="stylesheet"
+              href={`https://fonts.googleapis.com/css2?family=${encodeURIComponent(f.family).replace(/%20/g, "+")}&display=swap`}
+            />
+          ))}
           {kit.fonts.length === 0 ? (
             <Empty>No custom fonts found.</Empty>
           ) : (
@@ -153,14 +180,20 @@ function Kit({ kit }: { kit: BrandKit }) {
               <Fact label={'"We" / 100 words'} value={kit.voice.wePer100} />
             </dl>
           ) : (
-            <Empty>Not enough text on the page to read the voice.</Empty>
+            <Empty>{voiceText}</Empty>
           )}
         </Cell>
       </div>
 
       <p className="border-t border-line px-4 py-2.5 text-xs text-muted">
-        Read from the site&apos;s styles and copy with fixed rules, no AI. Theme: {kit.theme ?? "unknown"} · {kit.stylesheets} stylesheet
-        {kit.stylesheets === 1 ? "" : "s"}.
+        {kit.origin === "ai" ? (
+          <>Built by AI from {list(kit.basis ?? ["your business profile"])}. Theme: {kit.theme ?? "unknown"}.</>
+        ) : (
+          <>
+            Read from the site&apos;s styles and copy with fixed rules, no AI. Theme: {kit.theme ?? "unknown"} · {kit.stylesheets} stylesheet
+            {kit.stylesheets === 1 ? "" : "s"}.
+          </>
+        )}
       </p>
     </div>
   );
@@ -204,4 +237,16 @@ function Fact({ label, value }: { label: string; value: React.ReactNode }) {
 
 function Empty({ children }: { children: React.ReactNode }) {
   return <p className="text-sm text-muted">{children}</p>;
+}
+
+const list = (items: string[]) => (items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`);
+
+/** What an AI build would use, in words: "your logo, fonts and business profile". */
+function aiBasis(business: Tables<"businesses">, kit: BrandKit | null) {
+  const parts: string[] = [];
+  if (brandIdentity(business).logo) parts.push("logo");
+  if (Object.keys(parseBrandFonts(business.brand_fonts)).length || kit?.fonts.length) parts.push("fonts");
+  if (kit?.colors.length && kit.origin !== "ai") parts.push("website colors");
+  parts.push("business profile");
+  return `your ${list(parts)}`;
 }

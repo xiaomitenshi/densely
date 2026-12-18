@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader } from "@/components/brand/loader";
 import { useEffect, useEffectEvent, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import type { LinkSignals } from "@/lib/onboarding/suggest";
@@ -181,11 +182,13 @@ function Thumb({ result }: { result: Extract<LinkPreviewResult, { ok: true }> })
 function PreviewSkeleton() {
   return (
     <div className="flex gap-4 border border-line p-3" aria-label="Loading preview">
-      <span className="size-16 shrink-0 bg-surface motion-safe:animate-pulse" />
+      <span className="flex size-16 shrink-0 items-center justify-center bg-surface">
+        <Loader className="text-[9px] text-foreground" />
+      </span>
       <div className="flex flex-1 flex-col justify-center gap-2">
-        <span className="h-2.5 w-24 bg-surface motion-safe:animate-pulse" />
-        <span className="h-3 w-48 bg-surface motion-safe:animate-pulse" />
-        <span className="h-2.5 w-64 max-w-full bg-surface motion-safe:animate-pulse" />
+        <span className="h-2.5 w-24 bg-surface" />
+        <span className="h-3 w-48 bg-surface" />
+        <span className="h-2.5 w-64 max-w-full bg-surface" />
       </div>
     </div>
   );

@@ -1,33 +1,16 @@
-import { disconnectChannel } from "@/app/(app)/channels/actions";
+import { disconnectChannel } from "@/app/app/channels/actions";
 import { CHANNEL_GROUPS, channelsFromTouchpoints, type Channel } from "@/lib/channels";
 import type { ListedConnection } from "@/lib/channels/connections";
-import { SetupPopular, type SetupPlatform } from "./setup-popular";
-
-/** A handle that fits every popular platform (X caps handles at 15 characters). */
-function suggestHandle(name: string) {
-  return name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 15);
-}
-
-/** A bio short enough for Instagram (150 characters), cut at a word. */
-function suggestBio(summary: string) {
-  const s = summary.replace(/\s+/g, " ").trim();
-  if (s.length <= 150) return s;
-  return `${s.slice(0, 149).replace(/\s+\S*$/, "")}…`;
-}
 
 export type ChannelReadiness = { ready: boolean; note: string };
 
 /** Channel directory: popular platforms, then other touchpoint platforms, then every group. */
 export function ChannelList({
   touchpoints,
-  name,
-  summary,
   connections,
   readiness,
 }: {
   touchpoints: string[];
-  name: string;
-  summary: string;
   connections: ListedConnection[];
   readiness: Record<string, ChannelReadiness>;
 }) {
@@ -37,15 +20,9 @@ export function ChannelList({
   // Popular platforms always show in full (with the handle when linked); other
   // linked platforms are pulled up into "From your touchpoints".
   const yours = groups.flatMap((g) => g.channels).filter((c) => linked.has(c.id));
-  const setup: SetupPlatform[] = popular.channels.flatMap((c) =>
-    c.signup
-      ? [{ id: c.id, name: c.name, color: c.color, ink: c.ink, path: c.icon?.path, mark: c.mark, hosts: c.hosts, signup: c.signup, handle: linked.get(c.id) }]
-      : [],
-  );
   return (
     <div className="flex flex-col gap-8">
-      <Group title={popular.title} count={popular.channels.length} columns="grid-cols-2 sm:grid-cols-3 xl:grid-cols-6"
-        action={<SetupPopular platforms={setup} suggestedHandle={suggestHandle(name)} bio={suggestBio(summary)} />}>
+      <Group title={popular.title} count={popular.channels.length} columns="grid-cols-2 sm:grid-cols-3 xl:grid-cols-6">
         {popular.channels.map((c) => (
           <ChannelTile key={c.id} channel={c} handle={linked.get(c.id)} connection={byPlatform.get(c.id)} readiness={readiness[c.id]} />
         ))}
@@ -80,13 +57,11 @@ function Group({
   title,
   count,
   columns = "grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-5",
-  action,
   children,
 }: {
   title: string;
   count: number;
   columns?: string;
-  action?: React.ReactNode;
   children: React.ReactNode;
 }) {
   return (
@@ -95,7 +70,6 @@ function Group({
         <h2 className="flex items-baseline gap-2 text-sm font-semibold tracking-tight">
           {title} <span className="text-xs font-normal text-muted">{count}</span>
         </h2>
-        {action}
       </div>
       <ul className={`grid pt-px pl-px ${columns}`}>{children}</ul>
     </section>
@@ -169,21 +143,30 @@ function ChannelTile({
         </p>
         {connection && connectedOn ? <p className="truncate text-[11px] text-muted">Connected {connectedOn}</p> : null}
       </div>
-      <div className="mt-auto flex flex-wrap gap-2">
+      <div className="mt-auto">
         {connection ? (
-          <>
+          <div className="flex gap-2">
             {ready ? (
-              <a className={chip} href={`/api/channels/${channel.id}/connect?reconnect=1`}>
+              <a className={`${chip} min-w-0 flex-1 justify-center`} href={`/api/channels/${channel.id}/connect?reconnect=1`}>
                 Reconnect
               </a>
-            ) : null}
-            <form action={disconnectChannel}>
+            ) : (
+              <span className={`${chip} min-w-0 flex-1 justify-center text-muted`}>Connected</span>
+            )}
+            <form action={disconnectChannel} className="flex">
               <input type="hidden" name="platform" value={channel.id} />
-              <button type="submit" className={`${chip} cursor-pointer bg-background`}>
-                Disconnect
+              <button
+                type="submit"
+                title="Disconnect"
+                aria-label={`Disconnect ${channel.name}`}
+                className={`${chip} w-7 shrink-0 cursor-pointer justify-center bg-background px-0 text-muted hover:text-foreground`}
+              >
+                <svg viewBox="0 0 16 16" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
+                  <path d="M6.5 9.5 9.5 6.5M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1M2.5 2.5l11 11" />
+                </svg>
               </button>
             </form>
-          </>
+          </div>
         ) : ready ? (
           <a className={`${chip} border-brand bg-brand text-white`} href={`/api/channels/${channel.id}/connect`}>
             Connect

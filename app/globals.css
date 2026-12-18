@@ -57,6 +57,7 @@
   --animate-lift: lift 3.2s ease-in-out infinite;
   --animate-ripple: ripple 3s ease-in-out infinite;
   --animate-beat: beat 3s ease-in-out infinite;
+  --animate-blink: blink 6s ease-in-out infinite;
 
   @keyframes caret {
     50% {
@@ -85,6 +86,17 @@
     }
     50% {
       transform: scale(0.45);
+    }
+  }
+  /* A quick blink, mostly idle; for the agent characters' eyes. */
+  @keyframes blink {
+    0%,
+    94%,
+    100% {
+      transform: scaleY(1);
+    }
+    97% {
+      transform: scaleY(0.1);
     }
   }
   @keyframes beat {
@@ -198,5 +210,86 @@ body {
   to {
     --fade-top: 1.25rem;
     --fade-bottom: 0px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Loader (components/brand/loader.tsx): the C2C glyph's two dots swapping.
+ * ------------------------------------------------------------------------ */
+/* A busy button (disabled while it works) keeps full strength. */
+.btn:disabled:has(.swap-loader) {
+  opacity: 1;
+}
+.swap-loader {
+  position: relative;
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1.85em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+.swap-loader::before,
+.swap-loader::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  width: 1em;
+  height: 1em;
+  border-radius: 9999px;
+}
+.swap-loader::before {
+  left: 0;
+  z-index: 2;
+  background: var(--color-blush);
+  animation: swap-front 1.8s linear infinite both;
+}
+.swap-loader::after {
+  left: 0.85em;
+  z-index: 1;
+  background: currentColor;
+  animation: swap-back 1.8s linear infinite both;
+}
+/* Horizontal only. Each swap starts slow and speeds up (ease-in), both ways;
+   the dots rest briefly between swaps. */
+@keyframes swap-front {
+  0%, 10% { transform: translateX(0); animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19); }
+  45%, 55% { transform: translateX(0.85em); animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19); }
+  90%, 100% { transform: translateX(0); }
+}
+@keyframes swap-back {
+  0%, 10% { transform: translateX(0); animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19); }
+  45%, 55% { transform: translateX(-0.85em); animation-timing-function: cubic-bezier(0.55, 0.055, 0.675, 0.19); }
+  90%, 100% { transform: translateX(0); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .swap-loader::before,
+  .swap-loader::after {
+    animation: swap-fade 1.6s ease-in-out infinite alternate;
+  }
+  .swap-loader::after { animation-delay: -0.8s; }
+}
+@keyframes swap-fade {
+  from { opacity: 1; }
+  to { opacity: 0.35; }
+}
+
+/* Typing caret for the live writer: a thin violet bar that blinks. */
+.type-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: -0.12em;
+  background: var(--color-brand);
+  animation: type-caret 1s steps(1) infinite;
+}
+@keyframes type-caret {
+  50% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .type-caret {
+    animation: none;
   }
 }

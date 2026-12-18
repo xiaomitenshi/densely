@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 
 function channelsUrl(request: NextRequest, query: Record<string, string>) {
   const url = request.nextUrl.clone();
-  url.pathname = "/channels";
+  url.pathname = "/app/channels";
   url.search = "";
   for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
   return url;

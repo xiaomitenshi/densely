@@ -1,3 +1,4 @@
+import { PageLoader } from "@/components/brand/loader";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -50,5 +51,5 @@ async function LoginGate() {
 }
 
 function LoginFormFallback() {
-  return <div className="h-72 w-full max-w-[380px] border border-line bg-background motion-safe:animate-pulse" aria-label="Loading" />;
+  return <PageLoader className="h-72 w-full max-w-[380px]" />;
 }

@@ -27,7 +27,7 @@ export async function login(_: AuthState, formData: FormData): Promise<AuthState
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword(credentials(formData));
   if (error) return authFailure("Sign-in", error);
-  redirect("/");
+  redirect("/app");
 }
 
 export async function signup(_: AuthState, formData: FormData): Promise<AuthState> {
@@ -41,7 +41,7 @@ export async function signup(_: AuthState, formData: FormData): Promise<AuthStat
   if (error) return authFailure("Sign-up", error);
   // With email confirmation on (the Supabase default), there is no session yet.
   if (!data.session) return { message: "Check your email to confirm your account." };
-  redirect("/");
+  redirect("/app");
 }
 
 export async function signout() {

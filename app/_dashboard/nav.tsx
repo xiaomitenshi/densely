@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense } from "react";
+import { DraftStatus } from "./draft-status";
 
 /** Small geometric glyphs built from the brand primitives (squares + circles). */
 const ICONS = {
@@ -53,15 +54,15 @@ const ICONS = {
 type Item = { id: keyof typeof ICONS; label: string; href?: string };
 
 export const NAV: Item[] = [
-  { id: "overview", label: "Overview", href: "/" },
-  { id: "brand", label: "Brand", href: "/brand" },
-  { id: "channels", label: "Channels", href: "/channels" },
+  { id: "overview", label: "Overview", href: "/app" },
+  { id: "brand", label: "Brand", href: "/app/brand" },
+  { id: "channels", label: "Channels", href: "/app/channels" },
   { id: "campaigns", label: "Campaigns" },
-  { id: "audience", label: "Audience" },
-  { id: "content", label: "Blog", href: "/blog" },
+  { id: "audience", label: "Audience", href: "/app/audience" },
+  { id: "content", label: "Blog", href: "/app/blog" },
   { id: "analytics", label: "Analytics" },
 ];
-const SETTINGS: Item = { id: "settings", label: "Settings" };
+const SETTINGS: Item = { id: "settings", label: "Settings", href: "/app/settings" };
 
 function Icon({ id }: { id: Item["id"] }) {
   return (
@@ -88,8 +89,7 @@ function NavItem({ item, active }: { item: Item; active: boolean }) {
       aria-current={active ? "page" : undefined}
       className={`relative flex h-9 items-center gap-3 px-3 text-sm focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand ${
         active ? "bg-surface font-medium before:absolute before:inset-y-0 before:left-0 before:w-0.5 before:bg-brand" : "hover:bg-surface"
-      }`}
-    >
+      }`}>
       <Icon id={item.id} />
       {item.label}
     </Link>
@@ -97,7 +97,7 @@ function NavItem({ item, active }: { item: Item; active: boolean }) {
 }
 
 const isActive = (pathname: string, href?: string) =>
-  !!href && (href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`));
+  !!href && (href === "/app" ? pathname === "/app" : pathname === href || pathname.startsWith(`${href}/`));
 
 // On dynamic routes (e.g. /blog/[id]) the pathname is request-time data, so
 // the components reading it sit in Suspense; the fallback is the same nav
@@ -123,7 +123,7 @@ function SideNavView({ pathname }: { pathname: string }) {
         <NavItem key={item.id} item={item} active={isActive(pathname, item.href)} />
       ))}
       <div className="mt-auto">
-        <NavItem item={SETTINGS} active={false} />
+        <NavItem item={SETTINGS} active={isActive(pathname, SETTINGS.href)} />
       </div>
     </nav>
   );
@@ -132,9 +132,16 @@ function SideNavView({ pathname }: { pathname: string }) {
 /** Built sections as tabs under the mobile top bar (the sidebar is hidden below md). */
 export function MobileNav() {
   return (
-    <Suspense fallback={<MobileNavView pathname="" />}>
-      <MobileNavLive />
-    </Suspense>
+    <>
+      <Suspense fallback={<MobileNavView pathname="" />}>
+        <MobileNavLive />
+      </Suspense>
+      <Suspense fallback={null}>
+        <div className="md:hidden">
+          <DraftStatus compact />
+        </div>
+      </Suspense>
+    </>
   );
 }
 
@@ -145,16 +152,21 @@ function MobileNavLive() {
 function MobileNavView({ pathname }: { pathname: string }) {
   return (
     <nav aria-label="Main" className="flex gap-1 border-b border-line bg-background px-3 md:hidden">
-      {NAV.filter((i) => i.href).map((item) => {
-        const active = isActive(pathname, item.href);
-        return (
-          <Link key={item.id} href={item.href!} aria-current={active ? "page" : undefined}
-            className={`flex h-10 items-center gap-2 border-b-2 px-2 text-sm ${active ? "border-brand font-medium" : "border-transparent text-muted"}`}>
-            <Icon id={item.id} />
-            {item.label}
-          </Link>
-        );
-      })}
+      {[...NAV, SETTINGS]
+        .filter((i) => i.href)
+        .map((item) => {
+          const active = isActive(pathname, item.href);
+          return (
+            <Link
+              key={item.id}
+              href={item.href!}
+              aria-current={active ? "page" : undefined}
+              className={`flex h-10 items-center gap-2 border-b-2 px-2 text-sm ${active ? "border-brand font-medium" : "border-transparent text-muted"}`}>
+              <Icon id={item.id} />
+              {item.label}
+            </Link>
+          );
+        })}
     </nav>
   );
 }

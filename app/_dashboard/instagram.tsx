@@ -1,5 +1,6 @@
+import { Loader } from "@/components/brand/loader";
 import { Suspense } from "react";
-import { disconnectChannel, refreshChannels } from "@/app/(app)/channels/actions";
+import { disconnectChannel, refreshChannels } from "@/app/app/channels/actions";
 import { syncInstagram, type InstagramMedia } from "@/lib/instagram";
 import type { Tables } from "@/lib/supabase/database.types";
 
@@ -38,11 +39,11 @@ export function InstagramAccount({ connection }: { connection: Connection }) {
             {[connection.name, connection.account_type && connection.account_type.replace(/_/g, " ").toLowerCase()].filter(Boolean).join(" · ")}
           </p>
         </div>
-        <div className="flex gap-2">
-          <form action={refreshChannels}>
+        <div className="flex items-center gap-2">
+          <form action={refreshChannels} className="flex">
             <button className="btn btn-secondary h-8 px-3 text-xs">Refresh</button>
           </form>
-          <form action={disconnectChannel}>
+          <form action={disconnectChannel} className="flex">
             <input type="hidden" name="platform" value="instagram" />
             <button className="btn btn-secondary h-8 px-3 text-xs">Disconnect</button>
           </form>
@@ -148,11 +149,14 @@ function RecentPosts({ media }: { media: InstagramMedia[] }) {
 
 export function LiveSkeleton({ connection, posts }: { connection: Connection; posts: number }) {
   return (
-    <div aria-busy="true">
+    <div aria-busy="true" className="relative">
+      <span className="absolute top-3 right-4 z-10">
+        <Loader label="Loading Instagram" className="text-[8px] text-foreground" />
+      </span>
       <Stats profile={connection} media={[]} />
       <div className="grid grid-cols-3 gap-px border-t border-line bg-line sm:grid-cols-6">
         {Array.from({ length: posts }, (_, i) => (
-          <div key={i} className="aspect-square bg-surface motion-safe:animate-pulse" />
+          <div key={i} className="aspect-square bg-surface" />
         ))}
       </div>
     </div>

@@ -40,8 +40,6 @@ export type Channel = {
   ink: string;
   about: string;
   hosts: string[];
-  /** Official sign-up page and the business-account step, for the setup guide. */
-  signup?: { url: string; note: string };
 };
 
 export type ChannelGroup = { id: string; title: string; channels: Channel[] };
@@ -54,12 +52,12 @@ export const CHANNEL_GROUPS: ChannelGroup[] = [
     id: "popular",
     title: "Popular platforms",
     channels: [
-      { id: "instagram", name: "Instagram", icon: siInstagram, mark: "IG", color: `#${siInstagram.hex}`, ink: W, about: "Posts, Reels and Stories", hosts: ["instagram.com", "instagr.am"], signup: { url: "https://www.instagram.com/accounts/emailsignup/", note: "Then switch to a professional account in Settings." } },
-      { id: "x", name: "X", icon: siX, mark: "X", color: `#${siX.hex}`, ink: W, about: "Posts and threads", hosts: ["x.com", "twitter.com"], signup: { url: "https://x.com/i/flow/signup", note: "Handles are up to 15 characters." } },
-      { id: "facebook", name: "Facebook", icon: siFacebook, mark: "f", color: `#${siFacebook.hex}`, ink: W, about: "Pages, posts and ads", hosts: ["facebook.com", "fb.com", "fb.me"], signup: { url: "https://www.facebook.com/pages/create", note: "Pages are created from a personal profile." } },
-      { id: "tiktok", name: "TikTok", icon: siTiktok, mark: "TT", color: `#${siTiktok.hex}`, ink: W, about: "Short videos and lives", hosts: ["tiktok.com"], signup: { url: "https://www.tiktok.com/signup", note: "Then switch to a business account in Settings." } },
-      { id: "youtube", name: "YouTube", icon: siYoutube, mark: "YT", color: `#${siYoutube.hex}`, ink: W, about: "Videos, Shorts and channels", hosts: ["youtube.com", "youtu.be"], signup: { url: "https://www.youtube.com/create_channel", note: "Uses a Google account; pick a brand channel name." } },
-      { id: "linkedin", name: "LinkedIn", mark: "in", color: "#0a66c2", ink: W, about: "Company pages and profiles", hosts: ["linkedin.com", "lnkd.in"], signup: { url: "https://www.linkedin.com/company/setup/new/", note: "Company pages are created from a personal profile." } },
+      { id: "instagram", name: "Instagram", icon: siInstagram, mark: "IG", color: `#${siInstagram.hex}`, ink: W, about: "Posts, Reels and Stories", hosts: ["instagram.com", "instagr.am"] },
+      { id: "x", name: "X", icon: siX, mark: "X", color: `#${siX.hex}`, ink: W, about: "Posts and threads", hosts: ["x.com", "twitter.com"] },
+      { id: "facebook", name: "Facebook", icon: siFacebook, mark: "f", color: `#${siFacebook.hex}`, ink: W, about: "Pages, posts and ads", hosts: ["facebook.com", "fb.com", "fb.me"] },
+      { id: "tiktok", name: "TikTok", icon: siTiktok, mark: "TT", color: `#${siTiktok.hex}`, ink: W, about: "Short videos and lives", hosts: ["tiktok.com"] },
+      { id: "youtube", name: "YouTube", icon: siYoutube, mark: "YT", color: `#${siYoutube.hex}`, ink: W, about: "Videos, Shorts and channels", hosts: ["youtube.com", "youtu.be"] },
+      { id: "linkedin", name: "LinkedIn", mark: "in", color: "#0a66c2", ink: W, about: "Company pages and profiles", hosts: ["linkedin.com", "lnkd.in"] },
     ],
   },
   {

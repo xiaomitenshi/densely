@@ -6,7 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 
 function channelsUrl(request: NextRequest, error: string) {
   const url = request.nextUrl.clone();
-  url.pathname = "/channels";
+  url.pathname = "/app/channels";
   url.search = "";
   url.searchParams.set("error", error);
   return url;
@@ -20,7 +20,7 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pla
   if (!userId) return NextResponse.redirect(new URL("/login", request.url));
 
   const business = await getBusiness();
-  if (!business) return NextResponse.redirect(new URL("/", request.url));
+  if (!business) return NextResponse.redirect(new URL("/app", request.url));
 
   const result = beginConnect({
     platform,

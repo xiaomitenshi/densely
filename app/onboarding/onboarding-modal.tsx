@@ -1,5 +1,6 @@
 "use client";
 
+import { Loader } from "@/components/brand/loader";
 import { useActionState, useEffect, useId, useMemo, useRef, useState, startTransition } from "react";
 import { LogoMark } from "@/components/brand/logo";
 import { Orbits } from "@/components/brand/illustrations";
@@ -303,7 +304,7 @@ export function OnboardingModal() {
               </button>
             ) : (
               <button type="button" className="btn btn-primary" disabled={pending} onClick={submit}>
-                {pending ? "Saving…" : "Finish setup"}
+                {pending ? <><Loader className="text-[9px]" /> Saving…</> : "Finish setup"}
               </button>
             )}
           </footer>

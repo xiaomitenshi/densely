@@ -22,6 +22,10 @@ export type BrandKit = {
   logo: string | null;
   image: string | null;
   traits: BrandTrait[];
+  /** "ai" when built by AI from what was available (see lib/brand-kit-ai.ts); absent = read from the website. */
+  origin?: "website" | "ai";
+  /** For AI kits: what it was built from, e.g. "logo", "fonts". */
+  basis?: string[];
 };
 
 const HEX = /^#[0-9a-f]{6}$/;
@@ -44,5 +48,7 @@ export function parseBrandKit(value: unknown): BrandKit | null {
     logo: httpUrl(k.logo),
     image: httpUrl(k.image),
     source: httpUrl(k.source) ?? "",
+    origin: k.origin === "ai" ? "ai" : "website",
+    basis: Array.isArray(k.basis) ? k.basis.filter((b): b is string => typeof b === "string" && b.length <= 40).slice(0, 8) : undefined,
   };
 }

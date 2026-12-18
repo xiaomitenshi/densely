@@ -87,7 +87,7 @@ export function Dashboard({ business, connections }: { business: Business; conne
             <Panel
               title="Performance"
               action={
-                <Link href="/channels" className="flex items-center gap-2 text-xs text-muted hover:text-foreground">
+                <Link href="/app/channels" className="flex items-center gap-2 text-xs text-muted hover:text-foreground">
                   <span className="[&>img]:size-5 [&>span]:size-5 [&>span]:text-[10px]">
                     <InstagramAvatar src={instagram.avatar_url} name={instagram.username} />
                   </span>
@@ -107,7 +107,7 @@ export function Dashboard({ business, connections }: { business: Business; conne
                 <p className="font-semibold tracking-tight">No data yet</p>
                 <p className="mt-1 text-sm text-muted">Reach, engagement and conversions show up here once a channel is connected.</p>
               </div>
-              <Link href="/channels" className="btn btn-primary">
+              <Link href="/app/channels" className="btn btn-primary">
                 Connect a channel
               </Link>
             </div>
@@ -156,7 +156,7 @@ function Panel({ title, count, action, children }: { title: string; count?: numb
 function GetStarted({ connected }: { connected: boolean }) {
   const STEPS: { title: string; body: string; done: boolean; href?: string }[] = [
     { title: "Set up your profile", body: "Business, touchpoints and customers.", done: true },
-    { title: "Connect your channels", body: "Link your social and web accounts to pull in performance.", done: connected, href: "/channels" },
+    { title: "Connect your channels", body: "Link your social and web accounts to pull in performance.", done: connected, href: "/app/channels" },
     { title: "Create your first campaign", body: "Plan content around your goals.", done: false },
     { title: "Invite your team", body: "Work on campaigns together.", done: false },
   ];

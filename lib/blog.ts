@@ -1,3 +1,6 @@
+import { brandPalettes, contrast, HEX, inkOn, luminance, mix } from "@/lib/palette";
+import { DEFAULT_STYLE, typeCss, type BrandStyle } from "@/lib/brand-style";
+import type { ResolvedFonts } from "@/lib/fonts-catalog";
 import type { BrandKit } from "@/lib/brand-kit";
 import { CUSTOMER_TYPES, MARKETING_GOALS, REGIONS } from "@/lib/onboarding/options";
 import type { Tables } from "@/lib/supabase/database.types";
@@ -290,19 +293,18 @@ export function illustrationJobs(content: BlogContent, count: number) {
   return jobs;
 }
 
-const mix = (a: string, b: string, t: number) =>
-  `#${[1, 3, 5]
-    .map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, "0"))
-    .join("")}`;
 
 /**
  * Fallback illustration when no generated image exists: a deterministic
  * composition of squares and circles in the brand's colors, seeded by the title.
  */
-export function brandArtSvg(seed: string, kit: BrandKit | null) {
-  const t = brandTokens(kit);
+export function brandArtSvg(seed: string, kit: BrandKit | null, bg?: string) {
+  const t = { ...brandTokens(kit), ...(bg && HEX.test(bg) ? { bg } : {}) };
   const palette = (kit?.colors ?? []).filter((c) => (c.role === "primary" || c.role === "secondary" || c.role === "accent") && HEX.test(c.hex)).map((c) => c.hex);
-  const colors = palette.length ? palette : [t.primary, mix(t.primary, t.bg, 0.5)];
+  // Shapes must stand off the ground: on a dark ground, lift colors that would vanish into it.
+  const colors = (palette.length ? palette : [t.primary, mix(t.primary, t.bg, 0.5)]).map((c) =>
+    luminance(t.bg) < 0.2 && contrast(c, t.bg) < 2 ? mix(c, "#ffffff", 0.55) : c,
+  );
   let h = 2166136261;
   for (const ch of seed) h = Math.imul(h ^ ch.charCodeAt(0), 16777619);
   let x = h >>> 0 || 1;
@@ -404,30 +406,11 @@ export function readingMinutes(content: BlogContent) {
 
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
 
-const HEX = /^#[0-9a-f]{6}$/i;
-
-function luminance(hex: string) {
-  const c = [1, 3, 5].map((i) => {
-    const x = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
-}
-
-/** Black or white, whichever reads better on `hex`. */
-function inkOn(hex: string) {
-  return luminance(hex) > 0.4 ? "#111111" : "#ffffff";
-}
-
-const contrast = (a: string, b: string) => {
-  const [l1, l2] = [luminance(a), luminance(b)].sort((x, y) => y - x);
-  return (l1 + 0.05) / (l2 + 0.05);
-};
 
 const GENERIC = { serif: "Georgia, 'Times New Roman', serif", sans: "system-ui, -apple-system, 'Segoe UI', sans-serif", mono: "ui-monospace, Menlo, monospace", display: "system-ui, sans-serif", system: "system-ui, -apple-system, 'Segoe UI', sans-serif" } as const;
 
 /** Design tokens for the page: from the brand kit, else neutral defaults. */
-export function brandTokens(kit: BrandKit | null) {
+export function brandTokens(kit: BrandKit | null, fonts?: ResolvedFonts | null) {
   const pick = (role: string) => kit?.colors.find((c) => c.role === role && HEX.test(c.hex))?.hex;
   const bg = pick("background") ?? "#ffffff";
   let text = pick("text") ?? (luminance(bg) < 0.2 ? "#f5f5f5" : "#111111");
@@ -442,7 +425,19 @@ export function brandTokens(kit: BrandKit | null) {
     return f.category === "system" ? GENERIC.system : `"${family}", ${GENERIC[f.category]}`;
   };
   const radius = kit?.shape.radius == null ? 8 : Math.min(Math.max(kit.shape.radius, 0), 24);
-  return { bg, text, primary, ink: inkOn(primary), accent, heading: fontStack("headings"), body: fontStack("body"), radius, pill: (kit?.shape.pillShare ?? 0) >= 0.25 };
+  return {
+    bg,
+    text,
+    primary,
+    ink: inkOn(primary),
+    accent,
+    heading: fonts?.headings.stack ?? fontStack("headings"),
+    body: fonts?.body.stack ?? fontStack("body"),
+    name: fonts?.name.stack ?? fontStack("headings"),
+    fontsHref: fonts?.href ?? null,
+    radius,
+    pill: (kit?.shape.pillShare ?? 0) >= 0.25,
+  };
 }
 
 /** A complete, standalone HTML page for the post (no scripts). */
@@ -450,28 +445,48 @@ export function renderBlogHtml({
   content,
   businessName,
   logo: logoUrl = null,
+  logoDark: logoDarkUrl,
   kit,
   website,
   date,
   images = {},
+  fonts = null,
+  style = DEFAULT_STYLE,
 }: {
   content: BlogContent;
   businessName: string;
   logo?: string | null;
+  /** The dark-mode logo: undefined = same as light, null = none. */
+  logoDark?: string | null;
   kit: BrandKit | null;
   website: string | null;
   date: Date;
   images?: BlogImages;
+  fonts?: ResolvedFonts | null;
+  style?: BrandStyle;
 }) {
   const figure = (img: BlogImage | undefined, inline: boolean) =>
     img
       ? `<figure class="art${inline ? " inline" : ""}"><img src="${esc(img.url)}" alt="${esc(img.alt)}" loading="${inline ? "lazy" : "eager"}"></figure>`
       : inline
         ? ""
-        : `<figure class="art">${brandArtSvg(content.title, kit)}</figure>`;
-  const t = brandTokens(kit);
+        : pal.dark.bg === pal.light.bg
+          ? `<figure class="art">${brandArtSvg(content.title, kit, pal.light.bg)}</figure>`
+          : `<figure class="art"><span class="for-light">${brandArtSvg(content.title, kit, pal.light.bg)}</span><span class="for-dark">${brandArtSvg(content.title, kit, pal.dark.bg)}</span></figure>`;
+  const t = brandTokens(kit, fonts);
+  const lockup = style.lockup;
+  const fontsHref = t.fontsHref && t.fontsHref.startsWith("https://fonts.googleapis.com/") ? t.fontsHref : null;
   const when = new Intl.DateTimeFormat("en", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" }).format(date);
-  const logo = logoUrl && /^https?:\/\//.test(logoUrl) ? logoUrl : null;
+  const safeUrl = (u: string | null | undefined) => (u && /^https?:\/\//.test(u) ? u : null);
+  const logo = safeUrl(logoUrl);
+  const logoDark = logoDarkUrl === undefined ? logo : safeUrl(logoDarkUrl);
+  const pal = brandPalettes(kit, style.colors);
+  const logos =
+    logo === logoDark
+      ? logo
+        ? `<img src="${esc(logo)}" alt="">`
+        : ""
+      : `${logo ? `<img class="for-light" src="${esc(logo)}" alt="">` : ""}${logoDark ? `<img class="for-dark" src="${esc(logoDark)}" alt="">` : ""}`;
   const safeWebsite = website && /^https?:\/\//.test(website) ? website : null;
 
   const block = (b: BlogBlock) => {
@@ -489,22 +504,28 @@ export function renderBlogHtml({
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(content.title)} · ${esc(businessName)}</title>
 <meta name="description" content="${esc(content.description)}">
-<style>
-  :root { --bg: ${t.bg}; --text: ${t.text}; --primary: ${t.primary}; --ink: ${t.ink}; --accent: ${t.accent}; --radius: ${t.radius}px; }
+<meta name="color-scheme" content="light dark">
+${fontsHref ? `<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>\n<link rel="stylesheet" href="${esc(fontsHref)}">\n` : ""}<style>
+  :root { --bg: ${pal.light.bg}; --text: ${pal.light.text}; --primary: ${t.primary}; --ink: ${t.ink}; --accent: ${pal.light.accent}; --radius: ${t.radius}px; }
+  @media (prefers-color-scheme: dark) { :root { --bg: ${pal.dark.bg}; --text: ${pal.dark.text}; --accent: ${pal.dark.accent}; } }
+  .for-dark { display: none; }
+  @media (prefers-color-scheme: dark) { .for-light { display: none; } .for-dark { display: block; } }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.7 ${t.body}; -webkit-font-smoothing: antialiased; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 18px/1.7 ${t.body}; ${typeCss(style.type.body)} -webkit-font-smoothing: antialiased; }
   :root { --line: color-mix(in srgb, var(--text) 14%, var(--bg)); }
   .muted { color: color-mix(in srgb, var(--text) 62%, var(--bg)); }
-  header.site { display: flex; align-items: center; gap: 12px; max-width: 1080px; margin: 0 auto; padding: 20px 24px; border-bottom: 1px solid var(--line); }
-  header.site img { height: 28px; width: auto; max-width: 160px; object-fit: contain; }
-  header.site span { font: 600 17px/1 ${t.heading}; letter-spacing: -0.01em; }
+  header.site { display: flex; align-items: center; gap: 16px; max-width: 1080px; margin: 0 auto; padding: 20px 24px; border-bottom: 1px solid var(--line); }
+  header.site .lockup { display: flex; flex-direction: ${lockup.layout === "stack" ? "column" : "row"}; align-items: ${lockup.layout === "stack" ? "flex-start" : "center"}; gap: ${lockup.gap}px; color: inherit; text-decoration: none; }
+  header.site img { height: ${lockup.logoHeight}px; width: auto; max-width: ${lockup.logoHeight * 6}px; object-fit: contain; }
+  header.site .name { font: ${lockup.nameSize}px/1 ${t.name}; ${typeCss(style.type.name)} }
   header.site nav { margin-left: auto; font-size: 15px; }
   article { max-width: 720px; margin: 0 auto; padding: 56px 24px 32px; }
   .eyebrow { display: inline-block; font-size: 13px; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--accent); }
-  h1 { font: 700 clamp(32px, 5vw, 48px)/1.12 ${t.heading}; letter-spacing: -0.02em; margin: 12px 0 16px; }
+  h1, h2, blockquote { font-family: ${t.heading}; ${typeCss(style.type.headings)} }
+  h1 { font-size: clamp(32px, 5vw, 48px); line-height: 1.12; margin: 12px 0 16px; }
   .lede { font-size: 21px; margin: 0 0 12px; }
   .meta { font-size: 15px; margin: 0 0 40px; padding-bottom: 32px; border-bottom: 1px solid var(--line); }
-  h2 { font: 650 28px/1.25 ${t.heading}; letter-spacing: -0.015em; margin: 48px 0 12px; }
+  h2 { font-size: 28px; line-height: 1.25; margin: 48px 0 12px; }
   p { margin: 0 0 20px; }
   ul { margin: 0 0 24px; padding-left: 1.2em; }
   li { margin: 6px 0; }
@@ -512,7 +533,7 @@ export function renderBlogHtml({
   .art { margin: 0 0 40px; }
   .art.inline { margin: 8px 0 28px; }
   .art img, .art svg { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius); }
-  blockquote { margin: 32px 0; padding: 4px 0 4px 20px; border-left: 4px solid var(--primary); font: 500 22px/1.5 ${t.heading}; }
+  blockquote { margin: 32px 0; padding: 4px 0 4px 20px; border-left: 4px solid var(--primary); font-size: 22px; line-height: 1.5; }
   .cta { margin: 56px 0 24px; padding: 32px; background: var(--primary); color: var(--ink); border-radius: var(--radius); }
   .cta h2 { margin: 0 0 8px; color: inherit; }
   .cta p { margin: 0 0 20px; opacity: 0.9; }
@@ -523,7 +544,7 @@ export function renderBlogHtml({
 </head>
 <body>
 <header class="site">
-  ${logo ? `<img src="${esc(logo)}" alt="">` : ""}<span>${esc(businessName)}</span>
+  <span class="lockup">${logos}<span class="name">${esc(businessName)}</span></span>
   <nav class="muted">Blog</nav>
 </header>
 <article>
