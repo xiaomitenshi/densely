@@ -175,7 +175,7 @@ export const BLOG_SCHEMA = {
 /* -------------------------------------------------------------------------- */
 
 /** Writing rules derived from the brand kit's measured voice and traits. */
-function voiceRules(kit: BrandKit | null): string[] {
+export function voiceRules(kit: BrandKit | null): string[] {
   if (!kit) return ["Write in a clear, calm, professional voice.", "Address the reader as \"you\".", "No emoji and no exclamation marks."];
   const rules: string[] = [];
   const traits = kit.traits.map((t) => t.label);

@@ -11,7 +11,7 @@ import {
 } from "../oauth-http";
 import { OAuthFailure, type OAuthProvider } from "../oauth-types";
 
-const SCOPES = "tweet.read tweet.write users.read offline.access";
+const SCOPES = "tweet.read tweet.write users.read offline.access media";
 
 function creds() {
   return clientCredentials("X_CLIENT_ID", "X_CLIENT_SECRET");
