@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { PanelSkeleton } from "@/components/brand/loader";
 import { parseBrandKit } from "@/lib/brand-kit";
 import { parseBrandStyle } from "@/lib/brand-style";
 import { getBusiness } from "@/lib/business";
@@ -9,6 +8,7 @@ import { openAIConfigured } from "@/lib/openai";
 import { brandPalettes } from "@/lib/palette";
 import { getPublishTargets } from "@/lib/publishing";
 import { createClient } from "@/lib/supabase/server";
+import { AudienceSkeleton } from "./panels";
 import { AudienceStudio } from "./studio";
 
 export const metadata: Metadata = { title: "Audience" };
@@ -18,14 +18,9 @@ export default function AudiencePage() {
     <>
       <header className="flex flex-col gap-1">
         <h1 className="text-2xl font-semibold tracking-tight">Audience</h1>
-        <p className="text-sm text-muted">Turn an idea or a blog post into a visual people can share.</p>
+        <p className="text-sm text-muted">Turn a blog post or an idea into an infographic in your brand colors, ready to share.</p>
       </header>
-      <Suspense fallback={
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
-          <PanelSkeleton title="Compose" className="h-72" label="Loading composer" />
-          <PanelSkeleton title="Preview" className="h-72" label="Loading preview" />
-        </div>
-      }>
+      <Suspense fallback={<AudienceSkeleton />}>
         <Audience />
       </Suspense>
     </>

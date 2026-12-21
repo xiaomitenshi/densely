@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseInfographic } from "../lib/audience.ts";
 import { xPublisher } from "../lib/publishing/x.ts";
+import { wrapText } from "../lib/text-wrap.ts";
 
 const draft = {
   title: "三つのポイント",
@@ -50,4 +51,20 @@ test("ambiguous create result asks user to check rather than claiming success", 
   const result = await xPublisher.publish(input, credential);
   assert.equal(result.ok, false);
   assert.match(result.error, /Check your X profile/);
+});
+
+test("wraps CJK by character without breaking Japanese line rules", () => {
+  // One unit per character, so each line holds `width` characters.
+  const measure = s => Array.from(s).length;
+  const lines = wrapText("数日で冬のランが安全に感じられます。", measure, 17);
+  assert.deepEqual(lines, ["数日で冬のランが安全に感じられま", "す。"]);
+  assert.ok(!wrapText("ベストだけよりも早くドライバー", measure, 14).some(l => /^[ー、。]/.test(l)));
+  assert.ok(!wrapText("ご案内「新しい店舗」です", measure, 4).some(l => l.endsWith("「")));
+});
+
+test("keeps Latin words whole and ellipsizes past the line limit", () => {
+  const measure = s => s.length;
+  assert.deepEqual(wrapText("Layer for the second mile", measure, 12), ["Layer for", "the second", "mile"]);
+  assert.deepEqual(wrapText("Layer for the second mile", measure, 12, 2), ["Layer for", "the second…"]);
+  assert.deepEqual(wrapText("Supercalifragilistic", measure, 8), ["Supercal", "ifragili", "stic"]);
 });
