@@ -135,10 +135,11 @@ An app on the [LinkedIn Developer Portal](https://www.linkedin.com/developers/ap
 
 ### X
 
-An app in the [X developer portal](https://developer.x.com/) with OAuth 2.0 and user authentication. Confidential client (client id and secret). User-context posting also needs a paid API tier that includes `POST /2/tweets`.
+An app in the [X developer portal](https://developer.x.com/) with OAuth 2.0 and user authentication. Confidential client (client id and secret). Audience posting needs user-context access to both the media upload and post creation endpoints, and sufficient X API credits.
 
 - Env: `X_CLIENT_ID`, `X_CLIENT_SECRET`
-- Scopes: `tweet.read`, `tweet.write`, `users.read`, `offline.access`
+- Scopes: `tweet.read`, `tweet.write`, `users.read`, `offline.access`, `media`
+- Reconnect accounts authorized before the `media` scope was added. Audience uploads a reviewed PNG via [Upload Media](https://docs.x.com/x-api/media/upload-media), then attaches it via [Create Post](https://docs.x.com/x-api/posts/create-post).
 - The flow is OAuth 2.0 authorization code with PKCE (S256). The code verifier stays in the httpOnly cookie. Token URL is `https://api.x.com/2/oauth2/token`. The official reference is the [X OAuth 2.0 user access token](https://docs.x.com/resources/fundamentals/authentication/oauth-2-0/user-access-token) guide (the site refused an automated fetch while this was written; the endpoints match that guide).
 
 ### TikTok
